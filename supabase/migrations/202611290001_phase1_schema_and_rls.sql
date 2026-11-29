@@ -163,9 +163,9 @@ ALTER TABLE public.memory_media ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "couple_members_select" ON public.couple_members
   FOR SELECT USING (public.is_couple_member());
 CREATE POLICY "couple_members_update_self" ON public.couple_members
-  FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+  FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id AND role = public.current_couple_role());
 
--- Policies: chapters (both members read; owner manages or partner adds? owner manages stages)
+-- Policies: chapters (both members read; owner manages)
 CREATE POLICY "chapters_select" ON public.chapters
   FOR SELECT USING (public.is_couple_member());
 CREATE POLICY "chapters_owner_write" ON public.chapters
@@ -192,7 +192,7 @@ CREATE POLICY "milestones_update" ON public.milestones
   FOR UPDATE USING (
     public.is_couple_owner() OR (public.is_couple_member() AND visibility = 'shared' AND created_by = auth.uid())
   ) WITH CHECK (
-    public.is_couple_owner() OR (public.is_couple_member() AND visibility = 'shared')
+    public.is_couple_owner() OR (public.is_couple_member() AND visibility = 'shared' AND created_by = auth.uid())
   );
 CREATE POLICY "milestones_delete" ON public.milestones
   FOR DELETE USING (
@@ -214,7 +214,7 @@ CREATE POLICY "memories_update" ON public.memories
   FOR UPDATE USING (
     public.is_couple_owner() OR (public.is_couple_member() AND visibility = 'shared' AND created_by = auth.uid())
   ) WITH CHECK (
-    public.is_couple_owner() OR (public.is_couple_member() AND visibility = 'shared')
+    public.is_couple_owner() OR (public.is_couple_member() AND visibility = 'shared' AND created_by = auth.uid())
   );
 CREATE POLICY "memories_delete" ON public.memories
   FOR DELETE USING (
@@ -238,6 +238,20 @@ CREATE POLICY "memory_media_insert" ON public.memory_media
         AND (public.is_couple_owner() OR (public.is_couple_member() AND m.visibility = 'shared' AND m.created_by = auth.uid()))
     )
   );
+CREATE POLICY "memory_media_update" ON public.memory_media
+  FOR UPDATE USING (
+    EXISTS (
+      SELECT 1 FROM public.memories m
+      WHERE m.id = memory_id
+        AND (public.is_couple_owner() OR (public.is_couple_member() AND m.visibility = 'shared' AND m.created_by = auth.uid()))
+    )
+  ) WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.memories m
+      WHERE m.id = memory_id
+        AND (public.is_couple_owner() OR (public.is_couple_member() AND m.visibility = 'shared' AND m.created_by = auth.uid()))
+    )
+  );
 CREATE POLICY "memory_media_delete" ON public.memory_media
   FOR DELETE USING (
     EXISTS (
@@ -253,7 +267,23 @@ VALUES ('memories-media', 'memories-media', false)
 ON CONFLICT (id) DO NOTHING;
 
 CREATE POLICY "memories_media_bucket_select" ON storage.objects
-  FOR SELECT USING (bucket_id = 'memories-media' AND public.is_couple_member());
+  FOR SELECT USING (
+    bucket_id = 'memories-media' AND (
+      public.is_couple_owner()
+      OR owner = auth.uid()
+      OR EXISTS (
+        SELECT 1 FROM public.memory_media mm
+        JOIN public.memories m ON m.id = mm.memory_id
+        WHERE mm.storage_path = name AND m.visibility = 'shared'
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.chapters c WHERE c.cover_media_path = name
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.couple_members cm WHERE cm.avatar_path = name
+      )
+    )
+  );
 CREATE POLICY "memories_media_bucket_insert" ON storage.objects
   FOR INSERT WITH CHECK (bucket_id = 'memories-media' AND public.is_couple_member());
 CREATE POLICY "memories_media_bucket_delete" ON storage.objects
