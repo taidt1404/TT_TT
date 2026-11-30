@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, MapPin, Trash2 } from "lucide-react";
+import { ExternalLink, MapPin, Pencil, Trash2 } from "lucide-react";
 import { LightboxModal } from "@/components/ui/LightboxModal";
 import { PaperCard } from "@/components/ui/PaperCard";
 import { PolaroidCard } from "@/components/ui/PolaroidCard";
@@ -74,15 +75,24 @@ export function MemoryDetailClient({ memory }: { memory: MemoryWithMedia }) {
           </div>
 
           {(member.role === "owner" || memory.createdBy === member.userId) && (
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={deleting}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE0D5] px-3 py-1.5 text-xs font-medium text-[#786B63] hover:border-[#C86D5B] hover:text-[#C86D5B]"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              {deleting ? "Đang xóa..." : "Xóa"}
-            </button>
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/memories/${memory.id}/edit`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE0D5] px-3 py-1.5 text-xs font-medium text-[#2D2622] hover:border-[#C86D5B] hover:text-[#C86D5B]"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Chỉnh sửa
+              </Link>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE0D5] px-3 py-1.5 text-xs font-medium text-[#786B63] hover:border-[#C86D5B] hover:text-[#C86D5B]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleting ? "Đang xóa..." : "Xóa"}
+              </button>
+            </div>
           )}
         </div>
 

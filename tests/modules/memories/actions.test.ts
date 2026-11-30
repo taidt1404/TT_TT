@@ -5,15 +5,23 @@ const {
   mockRevalidatePath,
   mockDeleteMedia,
   mockMemoriesDeleteSelect,
+  mockMemoriesUpdateSelect,
   mockMediaSelectEq,
+  mockMediaDeleteEq,
+  mockMediaInsert,
   mockMilestonesDeleteSelect,
+  mockChaptersUpdateSelect,
 } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
   mockRevalidatePath: vi.fn(),
   mockDeleteMedia: vi.fn(),
   mockMemoriesDeleteSelect: vi.fn(),
+  mockMemoriesUpdateSelect: vi.fn(),
   mockMediaSelectEq: vi.fn(),
+  mockMediaDeleteEq: vi.fn(),
+  mockMediaInsert: vi.fn(),
   mockMilestonesDeleteSelect: vi.fn(),
+  mockChaptersUpdateSelect: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({
@@ -35,6 +43,10 @@ vi.mock("@/lib/supabase/server", () => ({
           select: () => ({
             eq: mockMediaSelectEq,
           }),
+          delete: () => ({
+            eq: mockMediaDeleteEq,
+          }),
+          insert: mockMediaInsert,
         };
       }
       if (table === "memories") {
@@ -42,6 +54,11 @@ vi.mock("@/lib/supabase/server", () => ({
           delete: () => ({
             eq: () => ({
               select: mockMemoriesDeleteSelect,
+            }),
+          }),
+          update: () => ({
+            eq: () => ({
+              select: mockMemoriesUpdateSelect,
             }),
           }),
         };
@@ -55,13 +72,22 @@ vi.mock("@/lib/supabase/server", () => ({
           }),
         };
       }
+      if (table === "chapters") {
+        return {
+          update: () => ({
+            eq: () => ({
+              select: mockChaptersUpdateSelect,
+            }),
+          }),
+        };
+      }
       throw new Error(`Unexpected table: ${table}`);
     },
   })),
 }));
 
-import { deleteMemoryAction } from "@/modules/memories/actions";
-import { deleteMilestoneAction } from "@/modules/journey/actions";
+import { deleteMemoryAction, updateMemoryAction } from "@/modules/memories/actions";
+import { deleteMilestoneAction, updateChapterAction } from "@/modules/journey/actions";
 
 const VALID_UUID = "11111111-1111-4111-8111-111111111111";
 
@@ -114,5 +140,61 @@ describe("delete actions guardrails", () => {
     expect(mockDeleteMedia).toHaveBeenCalledWith(["u1/a.webp"]);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/timeline");
+  });
+});
+
+describe("update actions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("updates chapter stage and title cleanly", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "owner-1" } } });
+    mockChaptersUpdateSelect.mockResolvedValue({ data: [{ id: VALID_UUID }], error: null });
+
+    const res = await updateChapterAction(VALID_UUID, {
+      stage: "getting_to_know",
+      title: "Chương 1: Mới quen",
+      startDate: "2026-08-15",
+    });
+
+    expect(res.error).toBeUndefined();
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/settings");
+  });
+
+  it("returns error when chapter update is blocked by RLS (0 rows)", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "partner-1" } } });
+    mockChaptersUpdateSelect.mockResolvedValue({ data: [], error: null });
+
+    const res = await updateChapterAction(VALID_UUID, {
+      stage: "getting_to_know",
+      title: "Chương 1: Mới quen",
+      startDate: "2026-08-15",
+    });
+
+    expect(res.error).toBe("Không thể cập nhật Chương (chỉ chủ sở hữu mới có quyền).");
+  });
+
+  it("updates memory and cleans up only removed storage images", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "owner-1" } } });
+    mockMediaSelectEq.mockResolvedValue({
+      data: [{ storage_path: "u1/old.webp" }, { storage_path: "u1/keep.webp" }],
+    });
+    mockMemoriesUpdateSelect.mockResolvedValue({ data: [{ id: VALID_UUID }], error: null });
+    mockMediaDeleteEq.mockResolvedValue({ error: null });
+    mockMediaInsert.mockResolvedValue({ error: null });
+
+    const res = await updateMemoryAction(VALID_UUID, {
+      title: "Cú sốc đầu tiên",
+      content: "Nội dung đã sửa",
+      happenedAt: "2026-08-15T11:31:00.000Z",
+      visibility: "shared",
+      media: [{ mediaType: "image", storagePath: "u1/keep.webp", caption: "Giữ lại" }],
+    });
+
+    expect(res.error).toBeUndefined();
+    expect(mockDeleteMedia).toHaveBeenCalledWith(["u1/old.webp"]);
+    expect(mockRevalidatePath).toHaveBeenCalledWith(`/memories/${VALID_UUID}`);
   });
 });

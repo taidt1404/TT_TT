@@ -8,15 +8,15 @@ import { createClient } from "@/lib/supabase/client";
 import { usePrivacyCurtain } from "@/modules/auth/context";
 import type { PrivacyVisibility } from "@/modules/auth/types";
 import type { Chapter } from "@/modules/journey/types";
-import { createMemoryAction } from "@/modules/memories/actions";
+import { createMemoryAction, updateMemoryAction } from "@/modules/memories/actions";
 import { clearMemoryDraft, loadMemoryDraft, saveMemoryDraft } from "@/modules/memories/draft";
 import { compressImageToWebp } from "@/modules/memories/image-compression";
 import { SupabaseStorageAdapter } from "@/modules/memories/storage/supabase-adapter";
-import type { MemoryDraft, MemoryMood } from "@/modules/memories/types";
+import type { MemoryDraft, MemoryMood, MemoryWithMedia } from "@/modules/memories/types";
 
 interface PendingImage {
   localId: string;
-  file: File;
+  file?: File;
   previewUrl: string;
   caption: string;
   status: "uploading" | "uploaded" | "error";
@@ -34,29 +34,51 @@ function useIsClient(): boolean {
   );
 }
 
-function formatLocalDateTimeInput(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+function formatVietnamDateTimeInput(date: Date): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+    .format(date)
+    .replace(" ", "T");
 }
 
 export function MemoryForm({
   chapters,
   defaultChapterId,
+  initialMemory,
 }: {
   chapters: Chapter[];
   defaultChapterId: string | null;
+  initialMemory?: MemoryWithMedia;
 }) {
   const isClient = useIsClient();
   const { member } = usePrivacyCurtain();
-  const initialDraft = isClient ? loadMemoryDraft(member.userId) : null;
-  const defaultHappenedAt = isClient ? formatLocalDateTimeInput(new Date()) : "";
+  const isEdit = Boolean(initialMemory);
+  const initialDraft = isClient && !isEdit ? loadMemoryDraft(member.userId) : null;
+  const defaultHappenedAt = initialMemory
+    ? formatVietnamDateTimeInput(new Date(initialMemory.happenedAt))
+    : isClient
+    ? formatVietnamDateTimeInput(new Date())
+    : "";
 
   return (
     <MemoryFormInner
-      key={isClient ? `client-${member.userId}` : "ssr"}
+      key={
+        initialMemory
+          ? `edit-${initialMemory.id}`
+          : isClient
+          ? `client-${member.userId}`
+          : "ssr"
+      }
       chapters={chapters}
       defaultChapterId={defaultChapterId}
       initialDraft={initialDraft}
+      initialMemory={initialMemory}
       defaultHappenedAt={defaultHappenedAt}
     />
   );
@@ -66,39 +88,62 @@ function MemoryFormInner({
   chapters,
   defaultChapterId,
   initialDraft,
+  initialMemory,
   defaultHappenedAt,
 }: {
   chapters: Chapter[];
   defaultChapterId: string | null;
   initialDraft: MemoryDraft | null;
+  initialMemory?: MemoryWithMedia;
   defaultHappenedAt: string;
 }) {
   const router = useRouter();
   const { member } = usePrivacyCurtain();
+  const isEdit = Boolean(initialMemory);
 
-  const [title, setTitle] = useState(() => initialDraft?.title ?? "");
-  const [content, setContent] = useState(() => initialDraft?.content ?? "");
+  const [title, setTitle] = useState(
+    () => initialMemory?.title ?? initialDraft?.title ?? ""
+  );
+  const [content, setContent] = useState(
+    () => initialMemory?.content ?? initialDraft?.content ?? ""
+  );
   const [happenedAt, setHappenedAt] = useState(
     () => initialDraft?.happenedAt || defaultHappenedAt
   );
   const [locationName, setLocationName] = useState(
-    () => initialDraft?.locationName ?? ""
+    () => initialMemory?.locationName ?? initialDraft?.locationName ?? ""
   );
   const [mood, setMood] = useState<MemoryMood | "">(
-    () => initialDraft?.mood ?? "romantic"
+    () => initialMemory?.mood ?? initialDraft?.mood ?? "romantic"
   );
   const [chapterId, setChapterId] = useState<string>(
-    () => initialDraft?.chapterId ?? defaultChapterId ?? ""
+    () => initialMemory?.chapterId ?? initialDraft?.chapterId ?? defaultChapterId ?? ""
   );
   const [visibility, setVisibility] = useState<PrivacyVisibility>(() =>
-    member.role === "owner" ? (initialDraft?.visibility ?? "shared") : "shared"
+    member.role === "owner"
+      ? (initialMemory?.visibility ?? initialDraft?.visibility ?? "shared")
+      : "shared"
   );
-  const [videoLink, setVideoLink] = useState("");
-  const [images, setImages] = useState<PendingImage[]>([]);
+  const [videoLink, setVideoLink] = useState(
+    () =>
+      initialMemory?.media.find((m) => m.mediaType === "video_link")?.externalUrl ?? ""
+  );
+  const [images, setImages] = useState<PendingImage[]>(() =>
+    (initialMemory?.media ?? [])
+      .filter((m) => m.mediaType === "image" && m.storagePath && m.signedUrl)
+      .map((m) => ({
+        localId: m.id,
+        previewUrl: m.signedUrl!,
+        caption: m.caption ?? "",
+        status: "uploaded" as const,
+        storagePath: m.storagePath!,
+      }))
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (isEdit) return;
     if (!title && !content && !locationName) {
       clearMemoryDraft();
       return;
@@ -114,9 +159,10 @@ function MemoryFormInner({
       chapterId: chapterId || null,
       updatedAt: Date.now(),
     });
-  }, [member.userId, title, content, happenedAt, locationName, mood, visibility, chapterId]);
+  }, [isEdit, member.userId, title, content, happenedAt, locationName, mood, visibility, chapterId]);
 
   async function uploadSingleImage(item: PendingImage) {
+    if (!item.file) return;
     setImages((prev) =>
       prev.map((x) =>
         x.localId === item.localId ? { ...x, status: "uploading", errorMsg: undefined } : x
@@ -167,7 +213,7 @@ function MemoryFormInner({
   function handleRemoveImage(localId: string) {
     setImages((prev) => {
       const target = prev.find((x) => x.localId === localId);
-      if (target) {
+      if (target?.file) {
         URL.revokeObjectURL(target.previewUrl);
       }
       return prev.filter((x) => x.localId !== localId);
@@ -185,7 +231,10 @@ function MemoryFormInner({
       return;
     }
 
-    const parsedDate = new Date(happenedAt);
+    const normalizedDateInput = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(happenedAt)
+      ? `${happenedAt}:00+07:00`
+      : happenedAt;
+    const parsedDate = new Date(normalizedDateInput);
     if (Number.isNaN(parsedDate.getTime())) {
       setError("Vui lòng chọn thời gian hợp lệ.");
       return;
@@ -213,18 +262,31 @@ function MemoryFormInner({
         : []),
     ];
 
-    const res = await createMemoryAction({
+    const payload = {
       chapterId: chapterId || null,
       title,
       content,
       happenedAt: parsedDate.toISOString(),
       locationName: locationName || null,
       mood: mood || null,
-      tags: [],
+      tags: initialMemory?.tags ?? [],
       visibility: member.role === "owner" ? visibility : "shared",
       media,
-    });
+    };
 
+    if (initialMemory) {
+      const res = await updateMemoryAction(initialMemory.id, payload);
+      if (res.error) {
+        setError(res.error);
+        setSubmitting(false);
+        return;
+      }
+      router.push(`/memories/${initialMemory.id}`);
+      router.refresh();
+      return;
+    }
+
+    const res = await createMemoryAction(payload);
     if (res.error) {
       setError(res.error);
       setSubmitting(false);
@@ -238,9 +300,13 @@ function MemoryFormInner({
 
   return (
     <PaperCard>
-      <h1 className="font-serif-editorial text-2xl font-semibold">Ghi lại một kỷ niệm</h1>
+      <h1 className="font-serif-editorial text-2xl font-semibold">
+        {isEdit ? "Chỉnh sửa kỷ niệm" : "Ghi lại một kỷ niệm"}
+      </h1>
       <p className="mt-1 text-xs text-[#786B63]">
-        Nội dung đang gõ được lưu nháp tự động để tránh mất bài nếu rớt mạng.
+        {isEdit
+          ? "Cập nhật nội dung, thời gian, chương hoặc ảnh cho kỷ niệm này."
+          : "Nội dung đang gõ được lưu nháp tự động để tránh mất bài nếu rớt mạng."}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -459,7 +525,11 @@ function MemoryFormInner({
             disabled={submitting}
             className="rounded-xl bg-[#C86D5B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#B35A49] disabled:opacity-60"
           >
-            {submitting ? "Đang lưu..." : "Lưu kỷ niệm"}
+            {submitting
+              ? "Đang lưu..."
+              : isEdit
+              ? "Lưu thay đổi"
+              : "Lưu kỷ niệm"}
           </button>
         </div>
       </form>

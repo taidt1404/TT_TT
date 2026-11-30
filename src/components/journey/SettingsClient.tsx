@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, LogOut } from "lucide-react";
+import { CheckCircle2, LogOut, Pencil } from "lucide-react";
 import { PaperCard } from "@/components/ui/PaperCard";
 import { signOutAction } from "@/modules/auth/actions";
 import { usePrivacyCurtain } from "@/modules/auth/context";
@@ -10,9 +10,18 @@ import {
   createChapterAction,
   saveCoupleSettingsAction,
   setActiveChapterAction,
+  updateChapterAction,
 } from "@/modules/journey/actions";
 import { getTodayIsoVietnam } from "@/modules/journey/counters";
 import type { Chapter, ChapterStage, CoupleSettings } from "@/modules/journey/types";
+
+const STAGE_LABELS: Record<ChapterStage, string> = {
+  getting_to_know: "Mới quen",
+  dating: "Đang yêu",
+  engaged: "Đính hôn",
+  married: "Kết hôn",
+  custom: "Chương riêng",
+};
 
 export function SettingsClient({
   settings,
@@ -42,6 +51,11 @@ export function SettingsClient({
   const [newChapTitle, setNewChapTitle] = useState("");
   const [newChapStage, setNewChapStage] = useState<ChapterStage>("dating");
   const [newChapStart, setNewChapStart] = useState(() => getTodayIsoVietnam());
+  const [editingChapterId, setEditingChapterId] = useState<string | null>(null);
+  const [editChapTitle, setEditChapTitle] = useState("");
+  const [editChapStage, setEditChapStage] = useState<ChapterStage>("getting_to_know");
+  const [editChapStart, setEditChapStart] = useState("");
+  const [editChapSubtitle, setEditChapSubtitle] = useState("");
   const [chapterError, setChapterError] = useState<string | null>(null);
   const [chapterPending, setChapterPending] = useState(false);
 
@@ -104,6 +118,35 @@ export function SettingsClient({
       setChapterError(res.error);
       return;
     }
+    router.refresh();
+  }
+
+  function startEditChapter(chapter: Chapter) {
+    setChapterError(null);
+    setEditingChapterId(chapter.id);
+    setEditChapTitle(chapter.title);
+    setEditChapStage(chapter.stage);
+    setEditChapStart(chapter.startDate);
+    setEditChapSubtitle(chapter.subtitle ?? "");
+  }
+
+  async function handleUpdateChapter(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingChapterId) return;
+    setChapterError(null);
+    setChapterPending(true);
+    const res = await updateChapterAction(editingChapterId, {
+      stage: editChapStage,
+      title: editChapTitle,
+      subtitle: editChapSubtitle.trim() || null,
+      startDate: editChapStart,
+    });
+    setChapterPending(false);
+    if (res.error) {
+      setChapterError(res.error);
+      return;
+    }
+    setEditingChapterId(null);
     router.refresh();
   }
 
@@ -224,30 +267,109 @@ export function SettingsClient({
         <div className="mt-3 space-y-2">
           {chapters.map((c) => {
             const active = c.id === settings?.activeChapterId;
+            const isEditing = editingChapterId === c.id;
             return (
               <div
                 key={c.id}
-                className="flex items-center justify-between rounded-xl border border-[#EAE0D5] px-4 py-2.5"
+                className="rounded-xl border border-[#EAE0D5] px-4 py-3"
               >
-                <div>
-                  <p className="text-sm font-semibold">{c.title}</p>
-                  <p className="text-xs text-[#786B63]">Bắt đầu: {c.startDate}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-semibold">{c.title}</p>
+                      <span className="rounded-full bg-[#C49A45]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#9C7628]">
+                        {STAGE_LABELS[c.stage]}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#786B63]">
+                      Bắt đầu: {c.startDate}
+                      {c.subtitle ? ` · ${c.subtitle}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {isOwner && !isEditing && (
+                      <button
+                        type="button"
+                        disabled={chapterPending}
+                        onClick={() => startEditChapter(c)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#EAE0D5] px-2.5 py-1 text-xs font-medium text-[#786B63] hover:border-[#C86D5B] hover:text-[#2D2622] disabled:opacity-60"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Chỉnh sửa
+                      </button>
+                    )}
+                    {active ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#C86D5B]">
+                        <CheckCircle2 className="h-4 w-4" /> Chương hiện tại
+                      </span>
+                    ) : (
+                      isOwner && (
+                        <button
+                          type="button"
+                          disabled={chapterPending}
+                          onClick={() => handleSetActiveChapter(c.id)}
+                          className="rounded-lg border border-[#EAE0D5] px-3 py-1 text-xs font-medium hover:border-[#C86D5B] disabled:opacity-60"
+                        >
+                          Đặt làm hiện tại
+                        </button>
+                      )
+                    )}
+                  </div>
                 </div>
-                {active ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#C86D5B]">
-                    <CheckCircle2 className="h-4 w-4" /> Chương hiện tại
-                  </span>
-                ) : (
-                  isOwner && (
-                    <button
-                      type="button"
-                      disabled={chapterPending}
-                      onClick={() => handleSetActiveChapter(c.id)}
-                      className="rounded-lg border border-[#EAE0D5] px-3 py-1 text-xs font-medium hover:border-[#C86D5B] disabled:opacity-60"
+
+                {isEditing && isOwner && (
+                  <form
+                    onSubmit={handleUpdateChapter}
+                    className="mt-3 grid gap-2.5 border-t border-[#EAE0D5] pt-3 md:grid-cols-2"
+                  >
+                    <select
+                      value={editChapStage}
+                      onChange={(e) => setEditChapStage(e.target.value as ChapterStage)}
+                      className="rounded-xl border border-[#EAE0D5] bg-white px-3 py-2 text-sm"
                     >
-                      Đặt làm hiện tại
-                    </button>
-                  )
+                      <option value="getting_to_know">Mới quen</option>
+                      <option value="dating">Đang yêu</option>
+                      <option value="engaged">Đính hôn</option>
+                      <option value="married">Kết hôn</option>
+                      <option value="custom">Chương riêng</option>
+                    </select>
+                    <input
+                      type="date"
+                      value={editChapStart}
+                      onChange={(e) => setEditChapStart(e.target.value)}
+                      required
+                      className="rounded-xl border border-[#EAE0D5] px-3 py-2 text-sm"
+                    />
+                    <input
+                      value={editChapTitle}
+                      onChange={(e) => setEditChapTitle(e.target.value)}
+                      required
+                      placeholder="Tên chương..."
+                      className="rounded-xl border border-[#EAE0D5] px-3 py-2 text-sm"
+                    />
+                    <input
+                      value={editChapSubtitle}
+                      onChange={(e) => setEditChapSubtitle(e.target.value)}
+                      placeholder="Mô tả ngắn (tùy chọn)..."
+                      className="rounded-xl border border-[#EAE0D5] px-3 py-2 text-sm"
+                    />
+                    <div className="flex justify-end gap-2 md:col-span-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingChapterId(null)}
+                        className="rounded-lg border border-[#EAE0D5] px-3 py-1.5 text-xs font-medium text-[#786B63]"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={chapterPending}
+                        className="rounded-lg bg-[#C86D5B] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#B35A49] disabled:opacity-60"
+                      >
+                        {chapterPending ? "Đang lưu..." : "Lưu chương"}
+                      </button>
+                    </div>
+                  </form>
                 )}
               </div>
             );

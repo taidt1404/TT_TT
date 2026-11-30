@@ -78,6 +78,48 @@ export async function createChapterAction(
   return { chapterId: data.id };
 }
 
+export async function updateChapterAction(
+  id: string,
+  payload: unknown
+): Promise<{ error?: string }> {
+  const parsedId = z.string().uuid("Mã chương không hợp lệ.").safeParse(id);
+  if (!parsedId.success) {
+    return { error: parsedId.error.issues[0]?.message ?? "Mã chương không hợp lệ." };
+  }
+
+  const parsed = chapterSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Dữ liệu chương không hợp lệ." };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Phiên đăng nhập đã hết hạn." };
+
+  const { data: updated, error } = await supabase
+    .from("chapters")
+    .update({
+      stage: parsed.data.stage,
+      title: parsed.data.title,
+      subtitle: parsed.data.subtitle ?? null,
+      start_date: parsed.data.startDate,
+      end_date: parsed.data.endDate,
+    })
+    .eq("id", parsedId.data)
+    .select("id");
+
+  if (error || !updated || updated.length === 0) {
+    return { error: "Không thể cập nhật Chương (chỉ chủ sở hữu mới có quyền)." };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/timeline");
+  revalidatePath("/settings");
+  return {};
+}
+
 export async function setActiveChapterAction(
   chapterId: string
 ): Promise<{ error?: string }> {
