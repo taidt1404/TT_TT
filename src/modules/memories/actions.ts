@@ -1,0 +1,91 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createMemorySchema } from "./schemas";
+import { SupabaseStorageAdapter } from "./storage/supabase-adapter";
+
+export async function createMemoryAction(
+  payload: unknown
+): Promise<{ error?: string; memoryId?: string }> {
+  const parsed = createMemorySchema.safeParse(payload);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Dữ liệu kỷ niệm không hợp lệ." };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Phiên đăng nhập đã hết hạn." };
+
+  const { data: memory, error: memError } = await supabase
+    .from("memories")
+    .insert({
+      chapter_id: parsed.data.chapterId ?? null,
+      title: parsed.data.title,
+      content: parsed.data.content,
+      happened_at: parsed.data.happenedAt,
+      location_name: parsed.data.locationName ?? null,
+      latitude: parsed.data.latitude ?? null,
+      longitude: parsed.data.longitude ?? null,
+      mood: parsed.data.mood ?? null,
+      tags: parsed.data.tags,
+      visibility: parsed.data.visibility,
+      created_by: user.id,
+    })
+    .select("id")
+    .single();
+
+  if (memError || !memory) {
+    return { error: "Không thể lưu kỷ niệm." };
+  }
+
+  if (parsed.data.media.length > 0) {
+    const mediaRows = parsed.data.media.map((m, idx) => ({
+      memory_id: memory.id,
+      media_type: m.mediaType,
+      storage_path: m.mediaType === "image" ? m.storagePath ?? null : null,
+      external_url: m.mediaType === "video_link" ? m.externalUrl ?? null : null,
+      caption: m.caption ?? null,
+      sort_order: idx,
+    }));
+
+    const { error: mediaError } = await supabase
+      .from("memory_media")
+      .insert(mediaRows);
+
+    if (mediaError) {
+      await supabase.from("memories").delete().eq("id", memory.id);
+      return { error: "Không thể lưu ảnh đính kèm của kỷ niệm." };
+    }
+  }
+
+  revalidatePath("/");
+  revalidatePath("/timeline");
+  return { memoryId: memory.id };
+}
+
+export async function deleteMemoryAction(id: string): Promise<{ error?: string }> {
+  const supabase = await createServerSupabaseClient();
+  const { data: mediaRows } = await supabase
+    .from("memory_media")
+    .select("storage_path")
+    .eq("memory_id", id);
+
+  const { error } = await supabase.from("memories").delete().eq("id", id);
+  if (error) return { error: "Không thể xóa kỷ niệm này." };
+
+  const paths = (mediaRows ?? [])
+    .map((r) => r.storage_path)
+    .filter((p): p is string => Boolean(p));
+
+  if (paths.length > 0) {
+    const storage = new SupabaseStorageAdapter(supabase);
+    await storage.deleteMedia(paths);
+  }
+
+  revalidatePath("/");
+  revalidatePath("/timeline");
+  return {};
+}
