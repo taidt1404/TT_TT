@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createMemorySchema } from "./schemas";
 import { SupabaseStorageAdapter } from "./storage/supabase-adapter";
@@ -67,14 +68,32 @@ export async function createMemoryAction(
 }
 
 export async function deleteMemoryAction(id: string): Promise<{ error?: string }> {
+  const parsedId = z.string().uuid("Mã định danh không hợp lệ.").safeParse(id);
+  if (!parsedId.success) {
+    return { error: parsedId.error.issues[0]?.message ?? "Mã định danh không hợp lệ." };
+  }
+
   const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Phiên đăng nhập đã hết hạn." };
+
   const { data: mediaRows } = await supabase
     .from("memory_media")
     .select("storage_path")
-    .eq("memory_id", id);
+    .eq("memory_id", parsedId.data);
 
-  const { error } = await supabase.from("memories").delete().eq("id", id);
+  const { data: deleted, error } = await supabase
+    .from("memories")
+    .delete()
+    .eq("id", parsedId.data)
+    .select("id");
+
   if (error) return { error: "Không thể xóa kỷ niệm này." };
+  if (!deleted || deleted.length === 0) {
+    return { error: "Không tìm thấy mục cần xóa hoặc bạn không có quyền xóa." };
+  }
 
   const paths = (mediaRows ?? [])
     .map((r) => r.storage_path)

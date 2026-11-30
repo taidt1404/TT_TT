@@ -239,17 +239,22 @@ export function TimelineView({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleMemories.map((mem) => {
             const firstImg = mem.media.find((m) => m.mediaType === "image" && m.signedUrl);
+            const dateLabel = getTodayIsoVietnam(new Date(mem.happenedAt));
             return (
               <Link key={mem.id} href={`/memories/${mem.id}`} className="block">
                 {firstImg?.signedUrl ? (
                   <PolaroidCard
                     imageUrl={firstImg.signedUrl}
                     caption={mem.title}
-                    dateLabel={mem.happenedAt.slice(0, 10)}
+                    dateLabel={dateLabel}
+                    badge={<VisibilityBadge visibility={mem.visibility} />}
                   />
                 ) : (
                   <PaperCard className="h-full">
-                    <p className="text-xs text-[#786B63]">{mem.happenedAt.slice(0, 10)}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-[#786B63]">{dateLabel}</span>
+                      <VisibilityBadge visibility={mem.visibility} />
+                    </div>
                     <h3 className="mt-1 font-serif-editorial text-lg font-semibold">{mem.title}</h3>
                   </PaperCard>
                 )}

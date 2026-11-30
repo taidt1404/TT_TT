@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { chapterSchema, coupleSettingsSchema, milestoneSchema } from "./schemas";
 
@@ -133,9 +134,28 @@ export async function createMilestoneAction(
 }
 
 export async function deleteMilestoneAction(id: string): Promise<{ error?: string }> {
+  const parsedId = z.string().uuid("Mã định danh không hợp lệ.").safeParse(id);
+  if (!parsedId.success) {
+    return { error: parsedId.error.issues[0]?.message ?? "Mã định danh không hợp lệ." };
+  }
+
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.from("milestones").delete().eq("id", id);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Phiên đăng nhập đã hết hạn." };
+
+  const { data: deleted, error } = await supabase
+    .from("milestones")
+    .delete()
+    .eq("id", parsedId.data)
+    .select("id");
+
   if (error) return { error: "Không thể xóa cột mốc này." };
+  if (!deleted || deleted.length === 0) {
+    return { error: "Không tìm thấy mục cần xóa hoặc bạn không có quyền xóa." };
+  }
+
   revalidatePath("/");
   revalidatePath("/timeline");
   return {};

@@ -1,11 +1,29 @@
 import { z } from "zod";
 
+export function isSafeHttpUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export const mediaInputSchema = z
   .object({
     mediaType: z.enum(["image", "video_link"]),
     storagePath: z.string().trim().optional().nullable(),
-    externalUrl: z.string().trim().url("Link video không hợp lệ.").optional().nullable(),
-    caption: z.string().trim().max(180).optional().nullable(),
+    externalUrl: z
+      .string()
+      .trim()
+      .url("Link video không hợp lệ.")
+      .refine(
+        (val) => isSafeHttpUrl(val),
+        "Link video phải bắt đầu bằng http:// hoặc https://."
+      )
+      .optional()
+      .nullable(),
+    caption: z.string().trim().max(180, "Chú thích tối đa 180 ký tự.").optional().nullable(),
   })
   .refine(
     (m) =>
@@ -15,7 +33,7 @@ export const mediaInputSchema = z
   );
 
 export const createMemorySchema = z.object({
-  chapterId: z.string().uuid().optional().nullable(),
+  chapterId: z.string().uuid("Chương không hợp lệ.").optional().nullable(),
   title: z.string().trim().min(1, "Vui lòng nhập tiêu đề kỷ niệm."),
   content: z.string().trim().min(1, "Vui lòng viết vài dòng lưu giữ kỷ niệm."),
   happenedAt: z.string().min(1, "Vui lòng chọn thời gian."),

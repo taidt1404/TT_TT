@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePrivacyCurtain } from "@/modules/auth/context";
 import { filterByPrivacyCurtain } from "@/modules/auth/privacy";
+import { getTodayIsoVietnam } from "@/modules/journey/counters";
 import type { MemoryWithMedia } from "@/modules/memories/types";
 import { PaperCard } from "@/components/ui/PaperCard";
 import { PolaroidCard } from "@/components/ui/PolaroidCard";
@@ -10,7 +11,10 @@ import { VisibilityBadge } from "@/components/ui/VisibilityBadge";
 
 export function RecentMemoriesGrid({ memories }: { memories: MemoryWithMedia[] }) {
   const { member, curtainEnabled } = usePrivacyCurtain();
-  const visibleMemories = filterByPrivacyCurtain(memories, member.role, curtainEnabled);
+  const visibleMemories = filterByPrivacyCurtain(memories, member.role, curtainEnabled).slice(
+    0,
+    6
+  );
 
   if (visibleMemories.length === 0) {
     return (
@@ -35,7 +39,7 @@ export function RecentMemoriesGrid({ memories }: { memories: MemoryWithMedia[] }
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {visibleMemories.map((mem) => {
           const cover = mem.media.find((m) => m.mediaType === "image" && m.signedUrl);
-          const dateLabel = mem.happenedAt.slice(0, 10);
+          const dateLabel = getTodayIsoVietnam(new Date(mem.happenedAt));
 
           return (
             <Link key={mem.id} href={`/memories/${mem.id}`} className="block">
@@ -44,6 +48,7 @@ export function RecentMemoriesGrid({ memories }: { memories: MemoryWithMedia[] }
                   imageUrl={cover.signedUrl}
                   caption={mem.title}
                   dateLabel={dateLabel}
+                  badge={<VisibilityBadge visibility={mem.visibility} />}
                 />
               ) : (
                 <PaperCard className="h-full transition hover:-translate-y-0.5 hover:shadow-md">

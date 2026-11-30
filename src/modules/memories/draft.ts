@@ -7,12 +7,17 @@ export function saveMemoryDraft(draft: MemoryDraft): void {
   window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
 }
 
-export function loadMemoryDraft(): MemoryDraft | null {
+export function loadMemoryDraft(expectedUserId?: string): MemoryDraft | null {
   if (typeof window === "undefined") return null;
   const raw = window.localStorage.getItem(DRAFT_KEY);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as MemoryDraft;
+    const draft = JSON.parse(raw) as Partial<MemoryDraft>;
+    if (expectedUserId && (!draft.userId || draft.userId !== expectedUserId)) {
+      clearMemoryDraft();
+      return null;
+    }
+    return draft as MemoryDraft;
   } catch {
     return null;
   }

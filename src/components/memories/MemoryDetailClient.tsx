@@ -10,6 +10,7 @@ import { VisibilityBadge } from "@/components/ui/VisibilityBadge";
 import { usePrivacyCurtain } from "@/modules/auth/context";
 import { canViewVisibility } from "@/modules/auth/privacy";
 import { deleteMemoryAction } from "@/modules/memories/actions";
+import { isSafeHttpUrl } from "@/modules/memories/schemas";
 import type { MemoryWithMedia } from "@/modules/memories/types";
 
 export function MemoryDetailClient({ memory }: { memory: MemoryWithMedia }) {
@@ -30,7 +31,9 @@ export function MemoryDetailClient({ memory }: { memory: MemoryWithMedia }) {
   }
 
   const imageMedia = memory.media.filter((m) => m.mediaType === "image" && m.signedUrl);
-  const videoMedia = memory.media.filter((m) => m.mediaType === "video_link" && m.externalUrl);
+  const videoMedia = memory.media.filter(
+    (m) => m.mediaType === "video_link" && m.externalUrl && isSafeHttpUrl(m.externalUrl)
+  );
 
   async function handleDelete() {
     if (!window.confirm("Bạn có chắc muốn xóa kỷ niệm này không?")) return;

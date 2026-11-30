@@ -4,13 +4,16 @@ import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { CoupleMember } from "./types";
 
-export async function getCurrentMember(): Promise<CoupleMember | null> {
+export async function getAuthMemberState(): Promise<{
+  isAuthenticated: boolean;
+  member: CoupleMember | null;
+}> {
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return null;
+  if (!user) return { isAuthenticated: false, member: null };
 
   const { data, error } = await supabase
     .from("couple_members")
@@ -18,14 +21,22 @@ export async function getCurrentMember(): Promise<CoupleMember | null> {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (error || !data) return null;
+  if (error || !data) return { isAuthenticated: true, member: null };
 
   return {
-    userId: data.user_id,
-    role: data.role,
-    displayName: data.display_name,
-    avatarPath: data.avatar_path,
+    isAuthenticated: true,
+    member: {
+      userId: data.user_id,
+      role: data.role,
+      displayName: data.display_name,
+      avatarPath: data.avatar_path,
+    },
   };
+}
+
+export async function getCurrentMember(): Promise<CoupleMember | null> {
+  const { member } = await getAuthMemberState();
+  return member;
 }
 
 export async function signInAction(formData: FormData): Promise<{ error?: string }> {

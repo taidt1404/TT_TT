@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMemorySchema } from "@/modules/memories/schemas";
+import { createMemorySchema, isSafeHttpUrl } from "@/modules/memories/schemas";
 
 describe("createMemorySchema", () => {
   it("accepts valid memory with image and video_link media", () => {
@@ -44,5 +44,60 @@ describe("createMemorySchema", () => {
       media: [{ mediaType: "video_link" }],
     });
     expect(missingUrl.success).toBe(false);
+  });
+
+  it("rejects unsafe video_link URI schemes like javascript:", () => {
+    const res = createMemorySchema.safeParse({
+      title: "Kỷ niệm",
+      content: "Nội dung",
+      happenedAt: "2025-05-12T19:30",
+      media: [{ mediaType: "video_link", externalUrl: "javascript:alert(1)" }],
+    });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.issues[0]?.message).toBe(
+        "Link video phải bắt đầu bằng http:// hoặc https://."
+      );
+    }
+  });
+
+  it("rejects caption over 180 chars and invalid chapterId with Vietnamese errors", () => {
+    const longCaption = createMemorySchema.safeParse({
+      title: "Kỷ niệm",
+      content: "Nội dung",
+      happenedAt: "2025-05-12T19:30",
+      media: [
+        {
+          mediaType: "image",
+          storagePath: "u1/123.webp",
+          caption: "a".repeat(181),
+        },
+      ],
+    });
+    expect(longCaption.success).toBe(false);
+    if (!longCaption.success) {
+      expect(longCaption.error.issues[0]?.message).toBe("Chú thích tối đa 180 ký tự.");
+    }
+
+    const badChapter = createMemorySchema.safeParse({
+      chapterId: "not-a-uuid",
+      title: "Kỷ niệm",
+      content: "Nội dung",
+      happenedAt: "2025-05-12T19:30",
+    });
+    expect(badChapter.success).toBe(false);
+    if (!badChapter.success) {
+      expect(badChapter.error.issues[0]?.message).toBe("Chương không hợp lệ.");
+    }
+  });
+});
+
+describe("isSafeHttpUrl", () => {
+  it("allows http and https URLs only", () => {
+    expect(isSafeHttpUrl("https://youtu.be/abc")).toBe(true);
+    expect(isSafeHttpUrl("http://example.com/video")).toBe(true);
+    expect(isSafeHttpUrl("javascript:alert(1)")).toBe(false);
+    expect(isSafeHttpUrl("data:text/html,<script>alert(1)</script>")).toBe(false);
+    expect(isSafeHttpUrl("not-a-url")).toBe(false);
   });
 });

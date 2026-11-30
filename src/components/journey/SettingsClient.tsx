@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, LogOut } from "lucide-react";
 import { PaperCard } from "@/components/ui/PaperCard";
+import { signOutAction } from "@/modules/auth/actions";
 import { usePrivacyCurtain } from "@/modules/auth/context";
 import {
   createChapterAction,
@@ -296,6 +297,25 @@ export function SettingsClient({
             </button>
           </form>
         )}
+      </PaperCard>
+
+      <PaperCard>
+        <h2 className="font-serif-editorial text-lg font-semibold">Tài khoản</h2>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-[#786B63]">
+            Đang đăng nhập với tên{" "}
+            <span className="font-semibold text-[#2D2622]">{member.displayName}</span>
+          </p>
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#EAE0D5] px-4 py-2 text-sm font-medium text-[#786B63] hover:border-[#C86D5B] hover:text-[#C86D5B]"
+            >
+              <LogOut className="h-4 w-4" />
+              Đăng xuất
+            </button>
+          </form>
+        </div>
       </PaperCard>
     </div>
   );

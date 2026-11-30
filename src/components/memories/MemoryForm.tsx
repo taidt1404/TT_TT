@@ -47,12 +47,13 @@ export function MemoryForm({
   defaultChapterId: string | null;
 }) {
   const isClient = useIsClient();
-  const initialDraft = isClient ? loadMemoryDraft() : null;
+  const { member } = usePrivacyCurtain();
+  const initialDraft = isClient ? loadMemoryDraft(member.userId) : null;
   const defaultHappenedAt = isClient ? formatLocalDateTimeInput(new Date()) : "";
 
   return (
     <MemoryFormInner
-      key={isClient ? "client" : "ssr"}
+      key={isClient ? `client-${member.userId}` : "ssr"}
       chapters={chapters}
       defaultChapterId={defaultChapterId}
       initialDraft={initialDraft}
@@ -98,8 +99,12 @@ function MemoryFormInner({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!title && !content && !locationName) return;
+    if (!title && !content && !locationName) {
+      clearMemoryDraft();
+      return;
+    }
     saveMemoryDraft({
+      userId: member.userId,
       title,
       content,
       happenedAt,
@@ -109,7 +114,7 @@ function MemoryFormInner({
       chapterId: chapterId || null,
       updatedAt: Date.now(),
     });
-  }, [title, content, happenedAt, locationName, mood, visibility, chapterId]);
+  }, [member.userId, title, content, happenedAt, locationName, mood, visibility, chapterId]);
 
   async function uploadSingleImage(item: PendingImage) {
     setImages((prev) =>
@@ -370,6 +375,7 @@ function MemoryFormInner({
                   />
                   <input
                     value={img.caption}
+                    maxLength={180}
                     onChange={(e) =>
                       setImages((prev) =>
                         prev.map((x) =>

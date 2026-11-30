@@ -33,6 +33,7 @@ export interface MemoryWithMedia extends Memory {
 }
 
 export interface MemoryDraft {
+  userId: string;
   title: string;
   content: string;
   happenedAt: string;

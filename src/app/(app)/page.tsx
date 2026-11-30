@@ -11,7 +11,7 @@ export default async function DashboardPage() {
   const [member, journey, recentMemories] = await Promise.all([
     getCurrentMember(),
     getJourneySnapshot(),
-    listMemories({ limit: 6 }),
+    listMemories({ limit: 24 }),
   ]);
 
   const todayIso = getTodayIsoVietnam();
