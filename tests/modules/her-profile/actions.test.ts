@@ -9,6 +9,7 @@ const {
   mockCycleMaybeSingle,
   mockCycleInsert,
   mockCycleUpdateEq,
+  mockCycleUpdateSelect,
 } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
   mockRevalidatePath: vi.fn(),
@@ -18,6 +19,7 @@ const {
   mockCycleMaybeSingle: vi.fn(),
   mockCycleInsert: vi.fn(),
   mockCycleUpdateEq: vi.fn(),
+  mockCycleUpdateSelect: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
@@ -42,7 +44,12 @@ vi.mock("@/lib/supabase/server", () => ({
             }),
           }),
           insert: mockCycleInsert,
-          update: () => ({ eq: mockCycleUpdateEq }),
+          update: () => ({
+            eq: (col: string, val: string) => {
+              mockCycleUpdateEq(col, val);
+              return { select: mockCycleUpdateSelect };
+            },
+          }),
         };
       }
       throw new Error(`Unexpected table: ${table}`);
@@ -186,7 +193,10 @@ describe("her-profile actions guardrails", () => {
     vi.clearAllMocks();
     mockGetUser.mockResolvedValue({ data: { user: { id: "owner-1" } } });
     mockCycleMaybeSingle.mockResolvedValueOnce({ data: { id: VALID_UUID } });
-    mockCycleUpdateEq.mockResolvedValueOnce({ error: null });
+    mockCycleUpdateSelect.mockResolvedValueOnce({
+      data: [{ id: VALID_UUID }],
+      error: null,
+    });
 
     const updateRes = await saveCareCycleAction({
       lastPeriodStart: "2026-11-20",
@@ -196,7 +206,25 @@ describe("her-profile actions guardrails", () => {
     });
     expect(updateRes.error).toBeUndefined();
     expect(mockCycleUpdateEq).toHaveBeenCalledWith("id", VALID_UUID);
+    expect(mockCycleUpdateSelect).toHaveBeenCalledWith("id");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/her-profile");
+  });
+
+  it("returns owner-only error on 0-row care cycle update without revalidating", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "partner-1" } } });
+    mockCycleMaybeSingle.mockResolvedValueOnce({ data: { id: VALID_UUID } });
+    mockCycleUpdateSelect.mockResolvedValueOnce({ data: [], error: null });
+
+    const res = await saveCareCycleAction({
+      lastPeriodStart: "2026-11-20",
+      averageCycleDays: 29,
+      averagePeriodDays: 4,
+    });
+
+    expect(res.error).toBe(
+      "Không thể lưu thông tin chu kỳ (chỉ chủ sở hữu mới có quyền)."
+    );
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 });

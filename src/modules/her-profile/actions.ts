@@ -141,11 +141,22 @@ export async function saveCareCycleAction(
     updated_by: user.id,
   };
 
-  const { error } = existing
-    ? await supabase.from("her_care_cycles").update(row).eq("id", existing.id)
-    : await supabase.from("her_care_cycles").insert(row);
+  if (existing) {
+    const { data: updated, error } = await supabase
+      .from("her_care_cycles")
+      .update(row)
+      .eq("id", existing.id)
+      .select("id");
 
-  if (error) return { error: "Không thể lưu thông tin chu kỳ (chỉ chủ sở hữu mới có quyền)." };
+    if (error || !updated || updated.length === 0) {
+      return { error: "Không thể lưu thông tin chu kỳ (chỉ chủ sở hữu mới có quyền)." };
+    }
+  } else {
+    const { error } = await supabase.from("her_care_cycles").insert(row);
+    if (error) {
+      return { error: "Không thể lưu thông tin chu kỳ (chỉ chủ sở hữu mới có quyền)." };
+    }
+  }
 
   revalidatePath("/");
   revalidatePath("/her-profile");
