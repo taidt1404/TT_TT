@@ -1,5 +1,8 @@
 import { canViewVisibility } from "@/modules/auth/privacy";
 import type { CoupleRole } from "@/modules/auth/types";
+import type { GiftIdea } from "@/modules/gifts/types";
+import { predictNextCareCycle } from "@/modules/her-profile/cycle";
+import type { HerCareCycle } from "@/modules/her-profile/types";
 import { computeJourneyCounters } from "./counters";
 import type { CoupleSettings, Milestone, ReminderItem } from "./types";
 
@@ -30,11 +33,21 @@ function nextAnnualOccurrence(originIso: string, todayIso: string): string {
 export function buildPhase1Reminders(input: {
   settings: CoupleSettings | null;
   milestones: Milestone[];
+  careCycle?: HerCareCycle | null;
+  giftIdeas?: GiftIdea[];
   todayIso: string;
   role: CoupleRole;
   curtainEnabled: boolean;
 }): ReminderItem[] {
-  const { settings, milestones, todayIso, role, curtainEnabled } = input;
+  const {
+    settings,
+    milestones,
+    careCycle,
+    giftIdeas,
+    todayIso,
+    role,
+    curtainEnabled,
+  } = input;
   const reminders: ReminderItem[] = [];
 
   if (settings?.partnerBirthday) {
@@ -88,6 +101,54 @@ export function buildPhase1Reminders(input: {
         daysUntil,
         visibility: m.visibility,
       });
+    }
+  }
+
+  if (careCycle && canViewVisibility(role, careCycle.visibility, curtainEnabled)) {
+    const forecast = predictNextCareCycle(careCycle, todayIso);
+    if (forecast.isCurrentlyInPeriod || forecast.daysUntilNext <= 3) {
+      const notesSuffix = careCycle.comfortNotes
+        ? ` · ${careCycle.comfortNotes}`
+        : "";
+      const statusText = forecast.isCurrentlyInPeriod
+        ? `Ngày thứ ${forecast.currentPeriodDay}`
+        : `Còn ${forecast.daysUntilNext} ngày nữa`;
+      reminders.push({
+        id: "care-cycle",
+        kind: "care_cycle",
+        title: forecast.isCurrentlyInPeriod
+          ? "Đang trong kỳ chăm sóc"
+          : "Sắp tới kỳ chăm sóc cô ấy",
+        subtitle: `${statusText}${notesSuffix}`,
+        dateIso: forecast.isCurrentlyInPeriod
+          ? todayIso
+          : forecast.nextPeriodStartIso,
+        daysUntil: forecast.isCurrentlyInPeriod ? 0 : forecast.daysUntilNext,
+        visibility: careCycle.visibility,
+      });
+    }
+  }
+
+  for (const g of giftIdeas ?? []) {
+    if (
+      g.status === "planned" &&
+      g.plannedDate &&
+      canViewVisibility(role, g.visibility, curtainEnabled)
+    ) {
+      const daysUntil = diffDaysSigned(todayIso, g.plannedDate);
+      if (daysUntil >= 0 && daysUntil <= WINDOW_DAYS) {
+        reminders.push({
+          id: `gift-${g.id}`,
+          kind: "gift_plan",
+          title: `Quà: ${g.title}`,
+          subtitle: `${g.occasion ? `${g.occasion} · ` : ""}${
+            daysUntil === 0 ? "Hôm nay" : `Còn ${daysUntil} ngày nữa`
+          }`,
+          dateIso: g.plannedDate,
+          daysUntil,
+          visibility: g.visibility,
+        });
+      }
     }
   }
 

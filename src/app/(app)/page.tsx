@@ -3,16 +3,21 @@ import { OnboardingCard } from "@/components/journey/OnboardingCard";
 import { RemindersPanel } from "@/components/journey/RemindersPanel";
 import { RecentMemoriesGrid } from "@/components/memories/RecentMemoriesGrid";
 import { getCurrentMember } from "@/modules/auth/actions";
+import { listGiftIdeas } from "@/modules/gifts/queries";
+import { getHerProfileSnapshot } from "@/modules/her-profile/queries";
 import { computeJourneyCounters, getTodayIsoVietnam } from "@/modules/journey/counters";
 import { getJourneySnapshot } from "@/modules/journey/queries";
 import { listMemories } from "@/modules/memories/queries";
 
 export default async function DashboardPage() {
-  const [member, journey, recentMemories] = await Promise.all([
-    getCurrentMember(),
-    getJourneySnapshot(),
-    listMemories({ limit: 24 }),
-  ]);
+  const [member, journey, recentMemories, herProfile, giftIdeas] =
+    await Promise.all([
+      getCurrentMember(),
+      getJourneySnapshot(),
+      listMemories({ limit: 24 }),
+      getHerProfileSnapshot(),
+      listGiftIdeas(),
+    ]);
 
   const todayIso = getTodayIsoVietnam();
   const { settings, chapters, milestones } = journey;
@@ -36,6 +41,8 @@ export default async function DashboardPage() {
       <RemindersPanel
         settings={settings}
         milestones={milestones}
+        careCycle={herProfile.careCycle}
+        giftIdeas={giftIdeas}
         todayIso={todayIso}
       />
 

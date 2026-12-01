@@ -4,22 +4,30 @@ import { Bell } from "lucide-react";
 import { PaperCard } from "@/components/ui/PaperCard";
 import { VisibilityBadge } from "@/components/ui/VisibilityBadge";
 import { usePrivacyCurtain } from "@/modules/auth/context";
+import type { GiftIdea } from "@/modules/gifts/types";
+import type { HerCareCycle } from "@/modules/her-profile/types";
 import { buildPhase1Reminders } from "@/modules/journey/reminders";
 import type { CoupleSettings, Milestone } from "@/modules/journey/types";
 
 export function RemindersPanel({
   settings,
   milestones,
+  careCycle,
+  giftIdeas,
   todayIso,
 }: {
   settings: CoupleSettings | null;
   milestones: Milestone[];
+  careCycle?: HerCareCycle | null;
+  giftIdeas?: GiftIdea[];
   todayIso: string;
 }) {
   const { member, curtainEnabled } = usePrivacyCurtain();
   const reminders = buildPhase1Reminders({
     settings,
     milestones,
+    careCycle,
+    giftIdeas,
     todayIso,
     role: member.role,
     curtainEnabled,
