@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QuickAddModal } from "@/components/layout/QuickAddModal";
-import { PrivacyCurtainProvider } from "@/modules/auth/context";
+import { PrivacyCurtainProvider, usePrivacyCurtain } from "@/modules/auth/context";
 import type { CoupleMember } from "@/modules/auth/types";
 
 const createProfileItemActionMock = vi.fn();
@@ -43,12 +43,23 @@ const partnerMember: CoupleMember = {
   avatarPath: null,
 };
 
+function CurtainToggleHelper() {
+  const { curtainEnabled, toggleCurtain } = usePrivacyCurtain();
+  return (
+    <button type="button" onClick={toggleCurtain}>
+      {curtainEnabled ? "Tắt rèm" : "Bật rèm"}
+    </button>
+  );
+}
+
 function renderWithMember(
   member: CoupleMember,
-  props: { open: boolean; onClose: () => void }
+  props: { open: boolean; onClose: () => void },
+  withCurtainToggle = false
 ) {
   return render(
     <PrivacyCurtainProvider member={member}>
+      {withCurtainToggle && <CurtainToggleHelper />}
       <QuickAddModal {...props} />
     </PrivacyCurtainProvider>
   );
@@ -173,5 +184,79 @@ describe("QuickAddModal", () => {
       name: "Lưu ghi chú",
     }) as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(false);
+  });
+
+  it("hides secret categories and owner-only visibility when Privacy Curtain is enabled and submits as shared", async () => {
+    window.sessionStorage.setItem("couple_privacy_curtain", "1");
+    createProfileItemActionMock.mockResolvedValue({});
+    renderWithMember(ownerMember, { open: true, onClose: vi.fn() });
+
+    expect(
+      screen.queryByRole("option", { name: "Bí kíp chăm sóc & Dỗ dành" })
+    ).toBeNull();
+    expect(
+      screen.queryByRole("option", {
+        name: "Quan sát riêng & Chuẩn bị tương lai",
+      })
+    ).toBeNull();
+    expect(screen.queryByText(/Chỉ mình tôi/i)).toBeNull();
+    expect(screen.getByText(/Rèm riêng tư đang bật/i)).toBeTruthy();
+    expect(screen.getByText(/Chung hai đứa/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Tên mục"), {
+      target: { value: "Món thích" },
+    });
+    fireEvent.change(screen.getByLabelText("Nội dung chi tiết"), {
+      target: { value: "Matcha latte ít đá" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu ghi chú" }));
+
+    await waitFor(() => {
+      expect(createProfileItemActionMock).toHaveBeenCalledWith({
+        category: "food_drink",
+        label: "Món thích",
+        value: "Matcha latte ít đá",
+        notes: null,
+        visibility: "shared",
+      });
+    });
+  });
+
+  it("immediately switches active secret selection to shared when Privacy Curtain is toggled on", async () => {
+    createProfileItemActionMock.mockResolvedValue({});
+    renderWithMember(ownerMember, { open: true, onClose: vi.fn() }, true);
+
+    fireEvent.change(screen.getByLabelText("Nhóm thông tin"), {
+      target: { value: "care_tips" },
+    });
+    expect(
+      screen.getByText(/Mục này luôn ở chế độ riêng tư/i)
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Bật rèm" }));
+
+    expect(
+      screen.queryByRole("option", { name: "Bí kíp chăm sóc & Dỗ dành" })
+    ).toBeNull();
+    expect(screen.queryByText(/Chỉ mình tôi/i)).toBeNull();
+    expect(screen.getByText(/Rèm riêng tư đang bật/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Tên mục"), {
+      target: { value: "Đồ uống" },
+    });
+    fireEvent.change(screen.getByLabelText("Nội dung chi tiết"), {
+      target: { value: "Trà hoa cúc ấm" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu ghi chú" }));
+
+    await waitFor(() => {
+      expect(createProfileItemActionMock).toHaveBeenCalledWith({
+        category: "food_drink",
+        label: "Đồ uống",
+        value: "Trà hoa cúc ấm",
+        notes: null,
+        visibility: "shared",
+      });
+    });
   });
 });

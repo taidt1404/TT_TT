@@ -229,6 +229,22 @@ describe("HerProfileClient", () => {
     expect(screen.getByText("Size nhẫn bí mật")).toBeTruthy();
   });
 
+  it("includes matching CareCycleCard in the search result summary count", () => {
+    renderClient({ member: ownerMember });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Bí kíp & Quan tâm/i }));
+    const searchInput = screen.getByLabelText("Tìm kiếm hồ sơ cô ấy");
+
+    fireEvent.change(searchInput, { target: { value: "chu kỳ" } });
+    expect(screen.getByText(/Chu kỳ chăm sóc/i)).toBeTruthy();
+    expect(
+      screen.getByText((_, element) =>
+        element?.tagName === "P" &&
+        /Tìm thấy\s*1\s*mục phù hợp với/i.test(element.textContent ?? "")
+      )
+    ).toBeTruthy();
+  });
+
   it("supports creating, inline editing, deleting profile items, and saving care cycle", async () => {
     createProfileItemActionMock.mockResolvedValue({});
     updateProfileItemActionMock.mockResolvedValue({});

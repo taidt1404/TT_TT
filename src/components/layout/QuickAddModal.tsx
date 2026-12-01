@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ImagePlus, Lock, Sparkles, X } from "lucide-react";
+import { EyeOff, ImagePlus, Lock, Sparkles, X } from "lucide-react";
 import { PaperCard } from "@/components/ui/PaperCard";
 import { usePrivacyCurtain } from "@/modules/auth/context";
 import type { PrivacyVisibility } from "@/modules/auth/types";
@@ -28,11 +28,6 @@ const OWNER_ONLY_CATEGORY_OPTIONS: ReadonlyArray<{
   { value: "secret_notes", label: "Quan sát riêng & Chuẩn bị tương lai" },
 ];
 
-const SECRET_CATEGORIES: ReadonlySet<HerProfileCategory> = new Set([
-  "care_tips",
-  "secret_notes",
-]);
-
 export function QuickAddModal({
   open,
   onClose,
@@ -45,29 +40,34 @@ export function QuickAddModal({
 }
 
 function QuickAddModalContent({ onClose }: { onClose: () => void }) {
-  const { member } = usePrivacyCurtain();
+  const { member, curtainEnabled } = usePrivacyCurtain();
   const isOwner = member.role === "owner";
+  const canUseSecretLayer = isOwner && !curtainEnabled;
 
   const [category, setCategory] = useState<HerProfileCategory>("food_drink");
   const [label, setLabel] = useState("");
   const [value, setValue] = useState("");
   const [visibility, setVisibility] = useState<PrivacyVisibility>(() =>
-    isOwner ? defaultVisibilityForCategory("food_drink") : "shared"
+    canUseSecretLayer ? defaultVisibilityForCategory("food_drink") : "shared"
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const safeCategory: HerProfileCategory =
-    !isOwner && SECRET_CATEGORIES.has(category) ? "food_drink" : category;
-  const isSecretCategory = isOwner && SECRET_CATEGORIES.has(safeCategory);
-  const effectiveVisibility: PrivacyVisibility = !isOwner
+    !canUseSecretLayer && defaultVisibilityForCategory(category) === "owner_only"
+      ? "food_drink"
+      : category;
+  const isSecretCategory =
+    canUseSecretLayer &&
+    defaultVisibilityForCategory(safeCategory) === "owner_only";
+  const effectiveVisibility: PrivacyVisibility = !canUseSecretLayer
     ? "shared"
     : isSecretCategory
       ? "owner_only"
       : visibility;
 
-  const categoryOptions = isOwner
+  const categoryOptions = canUseSecretLayer
     ? [...SHARED_CATEGORY_OPTIONS, ...OWNER_ONLY_CATEGORY_OPTIONS]
     : SHARED_CATEGORY_OPTIONS;
 
@@ -83,12 +83,15 @@ function QuickAddModalContent({ onClose }: { onClose: () => void }) {
 
   function handleCategoryChange(nextCategory: HerProfileCategory) {
     const allowedCategory =
-      !isOwner && SECRET_CATEGORIES.has(nextCategory)
+      !canUseSecretLayer &&
+      defaultVisibilityForCategory(nextCategory) === "owner_only"
         ? "food_drink"
         : nextCategory;
     setCategory(allowedCategory);
     setVisibility(
-      isOwner ? defaultVisibilityForCategory(allowedCategory) : "shared"
+      canUseSecretLayer
+        ? defaultVisibilityForCategory(allowedCategory)
+        : "shared"
     );
     setError(null);
     setSuccessMessage(null);
@@ -131,7 +134,7 @@ function QuickAddModalContent({ onClose }: { onClose: () => void }) {
       setValue("");
       setCategory("food_drink");
       setVisibility(
-        isOwner ? defaultVisibilityForCategory("food_drink") : "shared"
+        canUseSecretLayer ? defaultVisibilityForCategory("food_drink") : "shared"
       );
     } catch {
       setError("Không thể lưu ghi chú lúc này. Vui lòng thử lại.");
@@ -151,7 +154,7 @@ function QuickAddModalContent({ onClose }: { onClose: () => void }) {
       }}
     >
       <div
-        className="w-full max-w-lg"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <PaperCard className="p-6">
@@ -283,7 +286,7 @@ function QuickAddModalContent({ onClose }: { onClose: () => void }) {
               />
             </div>
 
-            {isOwner && (
+            {canUseSecretLayer ? (
               <div>
                 {isSecretCategory ? (
                   <p className="flex items-center gap-1.5 rounded-xl bg-[#5C5470]/10 px-3 py-2 text-xs font-medium text-[#5C5470]">
@@ -322,6 +325,14 @@ function QuickAddModalContent({ onClose }: { onClose: () => void }) {
                   </div>
                 )}
               </div>
+            ) : (
+              isOwner &&
+              curtainEnabled && (
+                <p className="flex items-center gap-1.5 rounded-xl bg-[#5C5470]/10 px-3 py-2 text-xs font-medium text-[#5C5470]">
+                  <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                  Rèm riêng tư đang bật — chỉ hiển thị các mục Chung hai đứa.
+                </p>
+              )
             )}
 
             {error && (

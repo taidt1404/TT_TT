@@ -688,6 +688,10 @@ export function HerProfileClient({
   const showCareCycleInSecretTab =
     currentTab === "secret" && canViewSecretTab && matchesCareCycleQuery;
 
+  const searchResultCount =
+    visibleItems.length +
+    (showCareCycleInSecretTab || showSharedCareCycleInSharedTab ? 1 : 0);
+
   function openAddForm(category: HerProfileCategory) {
     setAddingCategory(category);
     setAddLabel("");
@@ -896,7 +900,7 @@ export function HerProfileClient({
           <p className="text-xs text-[#786B63]">
             Tìm thấy{" "}
             <span className="font-semibold text-[#2D2622]">
-              {visibleItems.length}
+              {searchResultCount}
             </span>{" "}
             mục phù hợp với &ldquo;{searchQuery.trim()}&rdquo;.
           </p>
