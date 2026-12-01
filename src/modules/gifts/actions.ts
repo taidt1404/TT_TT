@@ -5,6 +5,36 @@ import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { giftIdeaSchema } from "./schemas";
 
+const uuidSchema = z.string().uuid("Mã định danh không hợp lệ.");
+
+function validateUuid(id: string): { id: string } | { error: string } {
+  const parsed = uuidSchema.safeParse(id);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Mã định danh không hợp lệ." };
+  }
+  return { id: parsed.data };
+}
+
+function toGiftRow(data: z.infer<typeof giftIdeaSchema>) {
+  return {
+    title: data.title,
+    description: data.description,
+    reference_url: data.referenceUrl,
+    estimated_price: data.estimatedPrice,
+    occasion: data.occasion,
+    planned_date: data.plannedDate,
+    status: data.status,
+    gifted_at: data.giftedAt,
+    her_reaction: data.herReaction,
+    visibility: data.visibility,
+  };
+}
+
+function revalidateGiftPaths() {
+  revalidatePath("/");
+  revalidatePath("/gifts");
+}
+
 export async function createGiftIdeaAction(
   payload: unknown
 ): Promise<{ error?: string }> {
@@ -20,23 +50,13 @@ export async function createGiftIdeaAction(
   if (!user) return { error: "Phiên đăng nhập đã hết hạn." };
 
   const { error } = await supabase.from("gift_ideas").insert({
-    title: parsed.data.title,
-    description: parsed.data.description,
-    reference_url: parsed.data.referenceUrl,
-    estimated_price: parsed.data.estimatedPrice,
-    occasion: parsed.data.occasion,
-    planned_date: parsed.data.plannedDate,
-    status: parsed.data.status,
-    gifted_at: parsed.data.giftedAt,
-    her_reaction: parsed.data.herReaction,
-    visibility: parsed.data.visibility,
+    ...toGiftRow(parsed.data),
     created_by: user.id,
   });
 
   if (error) return { error: "Không thể lưu ý tưởng quà tặng." };
 
-  revalidatePath("/");
-  revalidatePath("/gifts");
+  revalidateGiftPaths();
   return {};
 }
 
@@ -44,10 +64,8 @@ export async function updateGiftIdeaAction(
   id: string,
   payload: unknown
 ): Promise<{ error?: string }> {
-  const parsedId = z.string().uuid("Mã định danh không hợp lệ.").safeParse(id);
-  if (!parsedId.success) {
-    return { error: parsedId.error.issues[0]?.message ?? "Mã định danh không hợp lệ." };
-  }
+  const idResult = validateUuid(id);
+  if ("error" in idResult) return { error: idResult.error };
 
   const parsed = giftIdeaSchema.safeParse(payload);
   if (!parsed.success) {
@@ -62,19 +80,8 @@ export async function updateGiftIdeaAction(
 
   const { data: updated, error } = await supabase
     .from("gift_ideas")
-    .update({
-      title: parsed.data.title,
-      description: parsed.data.description,
-      reference_url: parsed.data.referenceUrl,
-      estimated_price: parsed.data.estimatedPrice,
-      occasion: parsed.data.occasion,
-      planned_date: parsed.data.plannedDate,
-      status: parsed.data.status,
-      gifted_at: parsed.data.giftedAt,
-      her_reaction: parsed.data.herReaction,
-      visibility: parsed.data.visibility,
-    })
-    .eq("id", parsedId.data)
+    .update(toGiftRow(parsed.data))
+    .eq("id", idResult.id)
     .select("id");
 
   if (error) return { error: "Không thể cập nhật món quà." };
@@ -82,16 +89,13 @@ export async function updateGiftIdeaAction(
     return { error: "Không tìm thấy mục cần sửa hoặc bạn không có quyền sửa." };
   }
 
-  revalidatePath("/");
-  revalidatePath("/gifts");
+  revalidateGiftPaths();
   return {};
 }
 
 export async function deleteGiftIdeaAction(id: string): Promise<{ error?: string }> {
-  const parsedId = z.string().uuid("Mã định danh không hợp lệ.").safeParse(id);
-  if (!parsedId.success) {
-    return { error: parsedId.error.issues[0]?.message ?? "Mã định danh không hợp lệ." };
-  }
+  const idResult = validateUuid(id);
+  if ("error" in idResult) return { error: idResult.error };
 
   const supabase = await createServerSupabaseClient();
   const {
@@ -102,7 +106,7 @@ export async function deleteGiftIdeaAction(id: string): Promise<{ error?: string
   const { data: deleted, error } = await supabase
     .from("gift_ideas")
     .delete()
-    .eq("id", parsedId.data)
+    .eq("id", idResult.id)
     .select("id");
 
   if (error) return { error: "Không thể xóa món quà này." };
@@ -110,7 +114,6 @@ export async function deleteGiftIdeaAction(id: string): Promise<{ error?: string
     return { error: "Không tìm thấy mục cần xóa hoặc bạn không có quyền xóa." };
   }
 
-  revalidatePath("/");
-  revalidatePath("/gifts");
+  revalidateGiftPaths();
   return {};
 }

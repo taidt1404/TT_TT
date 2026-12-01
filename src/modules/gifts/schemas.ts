@@ -29,10 +29,24 @@ export const giftIdeaSchema = z.object({
     .refine((v) => v === null || isSafeHttpUrl(v), {
       message: "Link tham khảo phải bắt đầu bằng http:// hoặc https://.",
     }),
-  estimatedPrice: z
-    .union([z.coerce.number().int().min(0, "Giá dự kiến không được âm."), z.literal(""), z.null()])
-    .optional()
-    .transform((v) => (v === "" || v === undefined ? null : v)),
+  estimatedPrice: z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return null;
+      if (typeof val === "string") {
+        const trimmed = val.trim();
+        if (trimmed === "") return null;
+        if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return Number.NaN;
+        return Number(trimmed);
+      }
+      if (typeof val === "boolean") return Number.NaN;
+      return val;
+    },
+    z
+      .number({ error: "Giá dự kiến phải là số hợp lệ." })
+      .int("Giá dự kiến phải là số nguyên.")
+      .min(0, "Giá dự kiến không được âm.")
+      .nullable()
+  ),
   occasion: z
     .string()
     .trim()
