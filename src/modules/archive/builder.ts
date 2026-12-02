@@ -72,6 +72,18 @@ function isSafeHttpUrl(url: string | null | undefined): url is string {
   return /^https?:\/\//i.test(url.trim());
 }
 
+function formatIsoDateVietnam(value: string): string {
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    return trimmed;
+  }
+  return getTodayIsoVietnam(parsed);
+}
+
 /**
  * Builds a privacy-filtered JSON-serializable archive bundle for the couple space.
  */
@@ -213,7 +225,7 @@ function renderMemoryCard(memory: MemoryWithMedia): string {
   return `<article class="card memory-card">
     <div class="card-head">
       <div class="card-meta">
-        <span class="date-tag">${escapeHtml(memory.happenedAt)}</span>
+        <span class="date-tag">${escapeHtml(formatIsoDateVietnam(memory.happenedAt))}</span>
         ${location}
       </div>
       ${mood}
@@ -252,7 +264,14 @@ function renderMemoriesByChapterSection(
   }
 
   const sortMemoriesAsc = (items: MemoryWithMedia[]) =>
-    [...items].sort((a, b) => a.happenedAt.localeCompare(b.happenedAt));
+    [...items].sort((a, b) => {
+      const timeA = Date.parse(a.happenedAt);
+      const timeB = Date.parse(b.happenedAt);
+      if (Number.isFinite(timeA) && Number.isFinite(timeB) && timeA !== timeB) {
+        return timeA - timeB;
+      }
+      return a.happenedAt.localeCompare(b.happenedAt);
+    });
 
   const chapterBlocks = sortedChapters
     .map((chapter, index) => {
@@ -361,11 +380,11 @@ function renderLettersSection(letters: LetterItem[]): string {
         letter.letterType === "time_capsule"
           ? "Viên nang thời gian"
           : "Thư tâm sự";
-      const createdDate = letter.createdAt.slice(0, 10);
+      const createdDate = formatIsoDateVietnam(letter.createdAt);
 
       if (letter.isLocked) {
         const unlockHint = letter.unlockAt
-          ? `Mở khóa vào ${escapeHtml(letter.unlockAt.slice(0, 10))}`
+          ? `Mở khóa vào ${escapeHtml(formatIsoDateVietnam(letter.unlockAt))}`
           : "Chờ đến chương tương ứng";
         return `<article class="card letter-card letter-locked">
           <div class="card-head">

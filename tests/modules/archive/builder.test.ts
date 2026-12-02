@@ -396,4 +396,55 @@ describe("buildKeepsakeHtml", () => {
     expect(html).toContain("Đã hoàn thành");
     expect(html).toContain("Học làm gốm cùng nhau");
   });
+
+  it("formats UTC timestamptz crossing midnight in Asia/Ho_Chi_Minh and sorts memories chronologically across offsets", () => {
+    const snapshot = makeSnapshot();
+    const bundle = buildArchiveBundle({
+      ...snapshot,
+      memories: [
+        {
+          ...snapshot.memories[0],
+          id: "mem-later-utc",
+          chapterId: "ch-1",
+          title: "Kỷ niệm sau (18:00Z = 01:00 VN)",
+          happenedAt: "2026-06-01T18:00:00.000Z",
+        },
+        {
+          ...snapshot.memories[0],
+          id: "mem-earlier-offset",
+          chapterId: "ch-1",
+          title: "Kỷ niệm trước (00:30+07:00 = 17:30Z)",
+          happenedAt: "2026-06-02T00:30:00+07:00",
+        },
+      ],
+      letters: [
+        {
+          ...snapshot.letters[0],
+          createdAt: "2026-06-01T18:00:00.000Z",
+        },
+        {
+          ...snapshot.letters[1],
+          createdAt: "2026-06-01T18:00:00.000Z",
+          unlockAt: "2029-08-14T17:00:00.000Z",
+        },
+      ],
+      role: "partner",
+      curtainEnabled: false,
+      exportedAt: "2026-12-02",
+    });
+
+    const html = buildKeepsakeHtml(bundle);
+
+    // Midnight rollover into UTC+7 calendar dates
+    expect(html).toContain("2026-06-02");
+    expect(html).toContain("Mở khóa vào 2029-08-15");
+    expect(html).not.toContain("2026-06-01");
+    expect(html).not.toContain("2029-08-14");
+
+    // Chronological order across differing timezone offsets
+    const earlierIdx = html.indexOf("Kỷ niệm trước (00:30+07:00 = 17:30Z)");
+    const laterIdx = html.indexOf("Kỷ niệm sau (18:00Z = 01:00 VN)");
+    expect(earlierIdx).toBeGreaterThan(-1);
+    expect(laterIdx).toBeGreaterThan(earlierIdx);
+  });
 });
