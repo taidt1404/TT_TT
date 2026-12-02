@@ -99,6 +99,7 @@ describe("gifts actions", () => {
     );
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/gifts");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/archive");
   });
 
   it("updates and deletes gift idea on happy path and revalidates", async () => {
@@ -123,6 +124,7 @@ describe("gifts actions", () => {
     );
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/gifts");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/archive");
 
     vi.clearAllMocks();
     mockGetUser.mockResolvedValue({ data: { user: { id: "u1" } } });
@@ -132,5 +134,6 @@ describe("gifts actions", () => {
     expect(deleteRes).toEqual({});
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/gifts");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/archive");
   });
 });

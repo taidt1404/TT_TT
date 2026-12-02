@@ -163,8 +163,9 @@ describe("her-profile actions guardrails", () => {
 
     const deleteRes = await deleteProfileItemAction(VALID_UUID);
     expect(deleteRes.error).toBeUndefined();
-    expect(mockRevalidatePath).toHaveBeenCalledTimes(3);
+    expect(mockRevalidatePath).toHaveBeenCalledTimes(6);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/her-profile");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/archive");
   });
 
   it("inserts or updates care cycle and revalidates home and her-profile", async () => {
@@ -189,6 +190,7 @@ describe("her-profile actions guardrails", () => {
     });
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/her-profile");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/archive");
 
     vi.clearAllMocks();
     mockGetUser.mockResolvedValue({ data: { user: { id: "owner-1" } } });
@@ -209,6 +211,7 @@ describe("her-profile actions guardrails", () => {
     expect(mockCycleUpdateSelect).toHaveBeenCalledWith("id");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/her-profile");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/archive");
   });
 
   it("returns owner-only error on 0-row care cycle update without revalidating", async () => {

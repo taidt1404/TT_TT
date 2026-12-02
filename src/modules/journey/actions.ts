@@ -39,6 +39,8 @@ export async function saveCoupleSettingsAction(
   revalidatePath("/");
   revalidatePath("/timeline");
   revalidatePath("/settings");
+  revalidatePath("/letters");
+  revalidatePath("/archive");
   return {};
 }
 
@@ -75,6 +77,8 @@ export async function createChapterAction(
   revalidatePath("/");
   revalidatePath("/timeline");
   revalidatePath("/settings");
+  revalidatePath("/letters");
+  revalidatePath("/archive");
   return { chapterId: data.id };
 }
 
@@ -117,6 +121,8 @@ export async function updateChapterAction(
   revalidatePath("/");
   revalidatePath("/timeline");
   revalidatePath("/settings");
+  revalidatePath("/letters");
+  revalidatePath("/archive");
   return {};
 }
 
@@ -141,6 +147,8 @@ export async function setActiveChapterAction(
   revalidatePath("/");
   revalidatePath("/timeline");
   revalidatePath("/settings");
+  revalidatePath("/letters");
+  revalidatePath("/archive");
   return {};
 }
 
@@ -172,6 +180,7 @@ export async function createMilestoneAction(
 
   revalidatePath("/");
   revalidatePath("/timeline");
+  revalidatePath("/archive");
   return {};
 }
 
@@ -200,5 +209,6 @@ export async function deleteMilestoneAction(id: string): Promise<{ error?: strin
 
   revalidatePath("/");
   revalidatePath("/timeline");
+  revalidatePath("/archive");
   return {};
 }

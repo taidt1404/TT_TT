@@ -326,4 +326,78 @@ describe("LettersClient", () => {
     });
     expect(routerRefreshMock).toHaveBeenCalledTimes(2);
   });
+
+  it("allows partner to preview, edit, and delete her own future time_capsule while keeping owner's capsule sealed", async () => {
+    updateLetterActionMock.mockResolvedValue({});
+    deleteLetterActionMock.mockResolvedValue({});
+
+    const lettersWithPartnerCapsule: LetterItem[] = [
+      ...sampleLetters,
+      {
+        id: "letter-partner-capsule",
+        title: "Thư em gửi kỷ niệm 2 năm",
+        body: "Em mong ngày này sẽ thật đặc biệt.",
+        letterType: "time_capsule",
+        unlockAt: "2027-05-01T02:00:00Z",
+        unlockChapterId: null,
+        visibility: "shared",
+        createdBy: "partner-1",
+        createdAt: "2026-12-01T10:00:00Z",
+        isLocked: true,
+      },
+    ];
+
+    renderLettersClient({
+      member: partnerMember,
+      letters: lettersWithPartnerCapsule,
+      todayIso: "2026-12-01",
+    });
+
+    // Owner's future capsules remain sealed to partner (no preview/edit/delete, no body)
+    expect(screen.queryByText("Bí mật Giáng Sinh sẽ mở vào ngày lễ.")).toBeNull();
+    expect(screen.queryByLabelText("Chỉnh sửa Thư Giáng Sinh 2026")).toBeNull();
+    expect(screen.queryByLabelText("Xóa Thư Giáng Sinh 2026")).toBeNull();
+
+    // Partner's own future capsule shows recipient-sealed badge and allows preview
+    expect(screen.getByText("Đang niêm phong với người nhận")).toBeTruthy();
+    expect(screen.queryByText("Em mong ngày này sẽ thật đặc biệt.")).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Xem trước nội dung" })
+    );
+    expect(screen.getByText("Em mong ngày này sẽ thật đặc biệt.")).toBeTruthy();
+
+    // Partner can edit her own future capsule
+    fireEvent.click(screen.getByLabelText("Chỉnh sửa Thư em gửi kỷ niệm 2 năm"));
+    fireEvent.change(screen.getByLabelText("Tiêu đề thư"), {
+      target: { value: "Thư em gửi kỷ niệm 2 năm (đã sửa)" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => {
+      expect(updateLetterActionMock).toHaveBeenCalledWith(
+        "letter-partner-capsule",
+        {
+          title: "Thư em gửi kỷ niệm 2 năm (đã sửa)",
+          body: "Em mong ngày này sẽ thật đặc biệt.",
+          letterType: "time_capsule",
+          unlockAt: "2027-05-01T09:00:00+07:00",
+          unlockChapterId: null,
+          visibility: "shared",
+        }
+      );
+    });
+    expect(routerRefreshMock).toHaveBeenCalledTimes(1);
+
+    // Partner can delete her own future capsule
+    fireEvent.click(screen.getByLabelText("Xóa Thư em gửi kỷ niệm 2 năm"));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận xóa" }));
+
+    await waitFor(() => {
+      expect(deleteLetterActionMock).toHaveBeenCalledWith(
+        "letter-partner-capsule"
+      );
+    });
+    expect(routerRefreshMock).toHaveBeenCalledTimes(2);
+  });
 });

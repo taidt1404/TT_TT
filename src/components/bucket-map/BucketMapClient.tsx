@@ -986,22 +986,22 @@ export function BucketMapClient({
                         )}
                       </div>
 
-                      {item.status === "completed" && item.completedMemoryId && (
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <Link
-                            href={`/memories/${item.completedMemoryId}`}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE0D5] bg-[#FAF6F0] px-3 py-1.5 text-xs font-medium text-[#C86D5B] transition hover:border-[#C86D5B] hover:bg-[#C86D5B]/8"
-                          >
-                            <MapPin className="h-3.5 w-3.5" />
-                            Xem kỷ niệm liên kết
-                          </Link>
-                          {linkedMemory && (
+                      {item.status === "completed" &&
+                        item.completedMemoryId &&
+                        linkedMemory && (
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <Link
+                              href={`/memories/${item.completedMemoryId}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE0D5] bg-[#FAF6F0] px-3 py-1.5 text-xs font-medium text-[#C86D5B] transition hover:border-[#C86D5B] hover:bg-[#C86D5B]/8"
+                            >
+                              <MapPin className="h-3.5 w-3.5" />
+                              Xem kỷ niệm liên kết
+                            </Link>
                             <span className="text-xs text-[#786B63]">
                               {linkedMemory.title}
                             </span>
-                          )}
-                        </div>
-                      )}
+                          </div>
+                        )}
 
                       {isQuickCompleting && canEdit && (
                         <form

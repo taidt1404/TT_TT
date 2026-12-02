@@ -770,13 +770,10 @@ export function LettersClient({
 
             const isSealedForViewer =
               letter.isLocked &&
-              (member.role !== "owner" ||
-                curtainEnabled ||
-                letter.createdBy !== member.userId);
+              (curtainEnabled || letter.createdBy !== member.userId);
 
             const isAuthorSealedCapsule =
               letter.isLocked &&
-              member.role === "owner" &&
               !curtainEnabled &&
               letter.createdBy === member.userId;
 
@@ -930,7 +927,9 @@ export function LettersClient({
                       </span>
                       {isAuthorSealedCapsule && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-[#C49A45]/40 bg-[#C49A45]/10 px-2.5 py-0.5 text-xs font-medium text-[#8F6B21]">
-                          Đang niêm phong với cô ấy
+                          {isOwner
+                            ? "Đang niêm phong với cô ấy"
+                            : "Đang niêm phong với người nhận"}
                         </span>
                       )}
                       <VisibilityBadge visibility={letter.visibility} />

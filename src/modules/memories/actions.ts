@@ -64,6 +64,8 @@ export async function createMemoryAction(
 
   revalidatePath("/");
   revalidatePath("/timeline");
+  revalidatePath("/bucket-map");
+  revalidatePath("/archive");
   return { memoryId: memory.id };
 }
 
@@ -157,6 +159,8 @@ export async function updateMemoryAction(
 
   revalidatePath("/");
   revalidatePath("/timeline");
+  revalidatePath("/bucket-map");
+  revalidatePath("/archive");
   revalidatePath(`/memories/${parsedId.data}`);
   return {};
 }
@@ -200,5 +204,7 @@ export async function deleteMemoryAction(id: string): Promise<{ error?: string }
 
   revalidatePath("/");
   revalidatePath("/timeline");
+  revalidatePath("/bucket-map");
+  revalidatePath("/archive");
   return {};
 }

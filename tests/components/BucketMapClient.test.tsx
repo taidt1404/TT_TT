@@ -586,4 +586,47 @@ describe("BucketMapClient", () => {
     expect(leafletMarkerMock).not.toHaveBeenCalled();
     expect(leafletMapFitBoundsMock).not.toHaveBeenCalled();
   });
+
+  it("hides broken linked memory anchor when a completed shared bucket item points to an owner_only memory", () => {
+    const itemsWithSecretMemoryLink: BucketItem[] = [
+      {
+        id: "bucket-completed-secret-link",
+        title: "Chuyến đi bí mật",
+        category: "travel",
+        description: "Đã hoàn thành cùng kỷ niệm riêng.",
+        targetDate: "2026-06-15",
+        status: "completed",
+        completedAt: "2026-06-15",
+        completedMemoryId: MEM_SECRET_UUID,
+        visibility: "shared",
+        createdBy: "owner-1",
+      },
+    ];
+
+    // Owner with Curtain OFF sees the link
+    const { unmount } = renderBucketMapClient({
+      member: ownerMember,
+      items: itemsWithSecretMemoryLink,
+      withCurtainToggle: true,
+    });
+    expect(
+      screen.getByRole("link", { name: "Xem kỷ niệm liên kết" }).getAttribute("href")
+    ).toBe(`/memories/${MEM_SECRET_UUID}`);
+    expect(screen.getByText("Bí mật <script>alert(1)</script> cầu hôn")).toBeTruthy();
+
+    // Owner with Curtain ON must NOT see the broken link
+    fireEvent.click(screen.getByRole("button", { name: "Bật rèm" }));
+    expect(screen.queryByRole("link", { name: "Xem kỷ niệm liên kết" })).toBeNull();
+    expect(screen.queryByText("Bí mật <script>alert(1)</script> cầu hôn")).toBeNull();
+
+    unmount();
+
+    // Partner view must NOT see the broken link
+    renderBucketMapClient({
+      member: partnerMember,
+      items: itemsWithSecretMemoryLink,
+    });
+    expect(screen.queryByRole("link", { name: "Xem kỷ niệm liên kết" })).toBeNull();
+    expect(screen.queryByText("Bí mật <script>alert(1)</script> cầu hôn")).toBeNull();
+  });
 });

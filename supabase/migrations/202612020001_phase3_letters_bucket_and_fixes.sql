@@ -5,7 +5,7 @@ CREATE TABLE public.letters (
   body text NOT NULL,
   letter_type text NOT NULL CHECK (letter_type IN ('reflection', 'time_capsule')),
   unlock_at timestamptz,
-  unlock_chapter_id uuid REFERENCES public.chapters(id) ON DELETE SET NULL,
+  unlock_chapter_id uuid REFERENCES public.chapters(id) ON DELETE RESTRICT,
   visibility text NOT NULL DEFAULT 'owner_only' CHECK (visibility IN ('shared', 'owner_only')),
   created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT now(),

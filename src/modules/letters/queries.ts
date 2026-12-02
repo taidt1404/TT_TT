@@ -96,18 +96,20 @@ export async function listLetters(): Promise<LetterItem[]> {
     );
     const isPartnerReadingOtherUnlocked =
       member?.role === "partner" && row.created_by !== member.userId;
+    const isLocked = isPartnerReadingOtherUnlocked ? false : !unlocked;
+    const shouldRedactBody = isLocked && row.created_by !== member?.userId;
 
     byId.set(row.id, {
       id: row.id,
       title: row.title,
-      body: row.body,
+      body: shouldRedactBody ? null : row.body,
       letterType: row.letter_type,
       unlockAt: row.unlock_at,
       unlockChapterId: row.unlock_chapter_id,
       visibility: row.visibility,
       createdBy: row.created_by,
       createdAt: row.created_at,
-      isLocked: isPartnerReadingOtherUnlocked ? false : !unlocked,
+      isLocked,
     });
   }
 

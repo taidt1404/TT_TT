@@ -140,6 +140,8 @@ describe("delete actions guardrails", () => {
     expect(mockDeleteMedia).toHaveBeenCalledWith(["u1/a.webp"]);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/timeline");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/bucket-map");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/archive");
   });
 });
 
@@ -161,6 +163,8 @@ describe("update actions", () => {
     expect(res.error).toBeUndefined();
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/settings");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/letters");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/archive");
   });
 
   it("returns error when chapter update is blocked by RLS (0 rows)", async () => {
@@ -195,6 +199,8 @@ describe("update actions", () => {
 
     expect(res.error).toBeUndefined();
     expect(mockDeleteMedia).toHaveBeenCalledWith(["u1/old.webp"]);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/bucket-map");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/archive");
     expect(mockRevalidatePath).toHaveBeenCalledWith(`/memories/${VALID_UUID}`);
   });
 });

@@ -50,6 +50,7 @@ export async function createProfileItemAction(
   if (error) return { error: "Không thể lưu mục hồ sơ (kiểm tra quyền truy cập)." };
 
   revalidatePath("/her-profile");
+  revalidatePath("/archive");
   return {};
 }
 
@@ -83,6 +84,7 @@ export async function updateProfileItemAction(
   }
 
   revalidatePath("/her-profile");
+  revalidatePath("/archive");
   return {};
 }
 
@@ -108,6 +110,7 @@ export async function deleteProfileItemAction(id: string): Promise<{ error?: str
   }
 
   revalidatePath("/her-profile");
+  revalidatePath("/archive");
   return {};
 }
 
@@ -160,5 +163,6 @@ export async function saveCareCycleAction(
 
   revalidatePath("/");
   revalidatePath("/her-profile");
+  revalidatePath("/archive");
   return {};
 }

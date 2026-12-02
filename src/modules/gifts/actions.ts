@@ -33,6 +33,7 @@ function toGiftRow(data: z.infer<typeof giftIdeaSchema>) {
 function revalidateGiftPaths() {
   revalidatePath("/");
   revalidatePath("/gifts");
+  revalidatePath("/archive");
 }
 
 export async function createGiftIdeaAction(

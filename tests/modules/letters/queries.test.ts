@@ -233,4 +233,77 @@ describe("listLetters", () => {
       isLocked: true,
     });
   });
+
+  it("redacts body to null for owner when viewing a partner-authored locked time_capsule while keeping owner's own locked body", async () => {
+    const lettersOrder = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: "l-owner",
+          title: "Thư của anh",
+          body: "Bí mật anh viết cho em",
+          letter_type: "time_capsule",
+          unlock_at: "2099-01-01T00:00:00Z",
+          unlock_chapter_id: null,
+          visibility: "shared",
+          created_by: "owner-1",
+          created_at: "2026-12-01T10:00:00Z",
+        },
+        {
+          id: "l-partner",
+          title: "Thư bí mật của em",
+          body: "Nội dung em chưa muốn anh đọc sớm",
+          letter_type: "time_capsule",
+          unlock_at: "2099-02-01T00:00:00Z",
+          unlock_chapter_id: null,
+          visibility: "shared",
+          created_by: "partner-1",
+          created_at: "2026-12-02T10:00:00Z",
+        },
+      ],
+      error: null,
+    });
+    mockFrom.mockReturnValue({
+      select: () => ({ order: lettersOrder }),
+    });
+    mockRpc.mockResolvedValue({ data: [], error: null });
+    mockGetJourneySnapshot.mockResolvedValue({
+      settings: { activeChapterId: "ch-1" },
+      chapters: CHAPTERS,
+      milestones: [],
+    });
+    mockGetCurrentMember.mockResolvedValue({
+      userId: "owner-1",
+      role: "owner",
+      displayName: "Anh",
+      avatarPath: null,
+    });
+
+    const result = await listLetters();
+
+    expect(result).toHaveLength(2);
+    expect(result[0]).toEqual({
+      id: "l-partner",
+      title: "Thư bí mật của em",
+      body: null,
+      letterType: "time_capsule",
+      unlockAt: "2099-02-01T00:00:00Z",
+      unlockChapterId: null,
+      visibility: "shared",
+      createdBy: "partner-1",
+      createdAt: "2026-12-02T10:00:00Z",
+      isLocked: true,
+    });
+    expect(result[1]).toEqual({
+      id: "l-owner",
+      title: "Thư của anh",
+      body: "Bí mật anh viết cho em",
+      letterType: "time_capsule",
+      unlockAt: "2099-01-01T00:00:00Z",
+      unlockChapterId: null,
+      visibility: "shared",
+      createdBy: "owner-1",
+      createdAt: "2026-12-01T10:00:00Z",
+      isLocked: true,
+    });
+  });
 });
