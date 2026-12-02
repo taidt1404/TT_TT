@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookHeart,
+  BookOpen,
+  Compass,
   Eye,
   EyeOff,
   Gift,
@@ -12,10 +14,17 @@ import {
   Home,
   ImagePlus,
   LogOut,
+  Mail,
+  MoreHorizontal,
   Plus,
   Settings,
   Sparkles,
 } from "lucide-react";
+import {
+  isNavItemActive,
+  MORE_NAV_ITEMS,
+  MobileMoreSheet,
+} from "@/components/layout/MobileMoreSheet";
 import { QuickAddModal } from "@/components/layout/QuickAddModal";
 import { signOutAction } from "@/modules/auth/actions";
 import { usePrivacyCurtain } from "@/modules/auth/context";
@@ -25,7 +34,10 @@ const DESKTOP_NAV_ITEMS = [
   { href: "/timeline", label: "Hành trình", icon: BookHeart },
   { href: "/her-profile", label: "Về Cô ấy", icon: Heart },
   { href: "/gifts", label: "Quà tặng", icon: Gift },
+  { href: "/letters", label: "Hộp thư", icon: Mail },
+  { href: "/bucket-map", label: "Dự định & Bản đồ", icon: Compass },
   { href: "/memories/new", label: "Ghi kỷ niệm", icon: ImagePlus },
+  { href: "/archive", label: "Xuất kỷ niệm", icon: BookOpen },
   { href: "/settings", label: "Cài đặt", icon: Settings },
 ] as const;
 
@@ -34,15 +46,11 @@ const MOBILE_LEFT_NAV_ITEMS = [
   { href: "/timeline", label: "Hành trình", icon: BookHeart },
 ] as const;
 
-const MOBILE_RIGHT_NAV_ITEMS = [
-  { href: "/her-profile", label: "Về Cô ấy", icon: Heart },
-  { href: "/gifts", label: "Quà tặng", icon: Gift },
-] as const;
-
-function isNavItemActive(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
+const MOBILE_RIGHT_NAV_ITEM = {
+  href: "/her-profile",
+  label: "Về Cô ấy",
+  icon: Heart,
+} as const;
 
 export function AppShell({
   spaceTitle,
@@ -54,6 +62,10 @@ export function AppShell({
   const pathname = usePathname();
   const { member, curtainEnabled, toggleCurtain } = usePrivacyCurtain();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
+  const isMoreRouteActive = MORE_NAV_ITEMS.some((item) =>
+    isNavItemActive(pathname, item.href)
+  );
 
   return (
     <div className="min-h-screen bg-[#FAF6F0] pb-20 md:flex md:pb-0">
@@ -205,7 +217,10 @@ export function AppShell({
 
         <button
           type="button"
-          onClick={() => setQuickAddOpen(true)}
+          onClick={() => {
+            setMoreSheetOpen(false);
+            setQuickAddOpen(true);
+          }}
           aria-label="+ Ghi nhanh"
           className="flex flex-col items-center gap-0.5 px-1 py-0.5 text-[11px] font-semibold text-[#C86D5B] whitespace-nowrap"
         >
@@ -215,23 +230,41 @@ export function AppShell({
           <span>Ghi nhanh</span>
         </button>
 
-        {MOBILE_RIGHT_NAV_ITEMS.map((item) => {
-          const active = isNavItemActive(pathname, item.href);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center gap-0.5 px-1 py-1 text-[11px] font-medium whitespace-nowrap ${
-                active ? "text-[#C86D5B]" : "text-[#786B63]"
-              }`}
-            >
-              <Icon className="h-5 w-5" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
+        <Link
+          href={MOBILE_RIGHT_NAV_ITEM.href}
+          className={`flex flex-col items-center gap-0.5 px-1 py-1 text-[11px] font-medium whitespace-nowrap ${
+            isNavItemActive(pathname, MOBILE_RIGHT_NAV_ITEM.href)
+              ? "text-[#C86D5B]"
+              : "text-[#786B63]"
+          }`}
+        >
+          <MOBILE_RIGHT_NAV_ITEM.icon className="h-5 w-5" />
+          <span>{MOBILE_RIGHT_NAV_ITEM.label}</span>
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => {
+            setQuickAddOpen(false);
+            setMoreSheetOpen((prev) => !prev);
+          }}
+          aria-haspopup="dialog"
+          aria-expanded={moreSheetOpen}
+          className={`flex flex-col items-center gap-0.5 px-1 py-1 text-[11px] font-medium whitespace-nowrap ${
+            isMoreRouteActive || moreSheetOpen
+              ? "text-[#C86D5B]"
+              : "text-[#786B63]"
+          }`}
+        >
+          <MoreHorizontal className="h-5 w-5" />
+          <span>Thêm</span>
+        </button>
       </nav>
+
+      <MobileMoreSheet
+        open={moreSheetOpen}
+        onClose={() => setMoreSheetOpen(false)}
+      />
 
       <QuickAddModal
         open={quickAddOpen}
