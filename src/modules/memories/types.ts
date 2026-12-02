@@ -38,6 +38,8 @@ export interface MemoryDraft {
   content: string;
   happenedAt: string;
   locationName: string;
+  latitude?: string;
+  longitude?: string;
   mood: MemoryMood | "";
   visibility: PrivacyVisibility;
   chapterId: string | null;

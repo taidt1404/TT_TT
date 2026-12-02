@@ -38,8 +38,20 @@ export const createMemorySchema = z.object({
   content: z.string().trim().min(1, "Vui lòng viết vài dòng lưu giữ kỷ niệm."),
   happenedAt: z.string().min(1, "Vui lòng chọn thời gian."),
   locationName: z.string().trim().optional().nullable(),
-  latitude: z.number().optional().nullable(),
-  longitude: z.number().optional().nullable(),
+  latitude: z
+    .number()
+    .finite("Vĩ độ không hợp lệ.")
+    .min(-90, "Vĩ độ phải nằm trong khoảng -90 đến 90.")
+    .max(90, "Vĩ độ phải nằm trong khoảng -90 đến 90.")
+    .optional()
+    .nullable(),
+  longitude: z
+    .number()
+    .finite("Kinh độ không hợp lệ.")
+    .min(-180, "Kinh độ phải nằm trong khoảng -180 đến 180.")
+    .max(180, "Kinh độ phải nằm trong khoảng -180 đến 180.")
+    .optional()
+    .nullable(),
   mood: z.enum(["happy", "romantic", "cozy", "emotional", "funny"]).optional().nullable(),
   tags: z.array(z.string().trim()).default([]),
   visibility: z.enum(["shared", "owner_only"]).default("shared"),

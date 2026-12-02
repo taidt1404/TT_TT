@@ -8,18 +8,21 @@ import type { GiftIdea } from "@/modules/gifts/types";
 import type { HerCareCycle } from "@/modules/her-profile/types";
 import { buildPhase1Reminders } from "@/modules/journey/reminders";
 import type { CoupleSettings, Milestone } from "@/modules/journey/types";
+import type { LetterItem } from "@/modules/letters/types";
 
 export function RemindersPanel({
   settings,
   milestones,
   careCycle,
   giftIdeas,
+  letters,
   todayIso,
 }: {
   settings: CoupleSettings | null;
   milestones: Milestone[];
   careCycle?: HerCareCycle | null;
   giftIdeas?: GiftIdea[];
+  letters?: LetterItem[];
   todayIso: string;
 }) {
   const { member, curtainEnabled } = usePrivacyCurtain();
@@ -28,6 +31,7 @@ export function RemindersPanel({
     milestones,
     careCycle,
     giftIdeas,
+    letters,
     todayIso,
     role: member.role,
     curtainEnabled,

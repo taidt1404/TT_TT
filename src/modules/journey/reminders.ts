@@ -3,7 +3,8 @@ import type { CoupleRole } from "@/modules/auth/types";
 import type { GiftIdea } from "@/modules/gifts/types";
 import { predictNextCareCycle } from "@/modules/her-profile/cycle";
 import type { HerCareCycle } from "@/modules/her-profile/types";
-import { computeJourneyCounters } from "./counters";
+import type { LetterItem } from "@/modules/letters/types";
+import { computeJourneyCounters, getTodayIsoVietnam } from "./counters";
 import type { CoupleSettings, Milestone, ReminderItem } from "./types";
 
 const WINDOW_DAYS = 14;
@@ -35,6 +36,7 @@ export function buildPhase1Reminders(input: {
   milestones: Milestone[];
   careCycle?: HerCareCycle | null;
   giftIdeas?: GiftIdea[];
+  letters?: LetterItem[];
   todayIso: string;
   role: CoupleRole;
   curtainEnabled: boolean;
@@ -44,6 +46,7 @@ export function buildPhase1Reminders(input: {
     milestones,
     careCycle,
     giftIdeas,
+    letters,
     todayIso,
     role,
     curtainEnabled,
@@ -147,6 +150,33 @@ export function buildPhase1Reminders(input: {
           dateIso: g.plannedDate,
           daysUntil,
           visibility: g.visibility,
+        });
+      }
+    }
+  }
+
+  for (const letter of letters ?? []) {
+    if (
+      letter.letterType === "time_capsule" &&
+      letter.unlockAt &&
+      canViewVisibility(role, letter.visibility, curtainEnabled)
+    ) {
+      const unlockDate = new Date(letter.unlockAt);
+      if (Number.isNaN(unlockDate.getTime())) continue;
+      const unlockDateIso = getTodayIsoVietnam(unlockDate);
+      const daysUntil = diffDaysSigned(todayIso, unlockDateIso);
+      if (daysUntil >= 0 && daysUntil <= WINDOW_DAYS) {
+        reminders.push({
+          id: `letter-${letter.id}`,
+          kind: "letter_unlock",
+          title: `Thư hẹn giờ: ${letter.title}`,
+          subtitle:
+            daysUntil === 0
+              ? "Mở khóa hôm nay"
+              : `Mở khóa sau ${daysUntil} ngày`,
+          dateIso: unlockDateIso,
+          daysUntil,
+          visibility: letter.visibility,
         });
       }
     }

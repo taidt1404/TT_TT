@@ -90,6 +90,35 @@ describe("createMemorySchema", () => {
       expect(badChapter.error.issues[0]?.message).toBe("Chương không hợp lệ.");
     }
   });
+
+  it("validates latitude [-90, 90] and longitude [-180, 180] ranges", () => {
+    const valid = createMemorySchema.safeParse({
+      title: "Hồ Gươm",
+      content: "Đi dạo cuối tuần",
+      happenedAt: "2025-05-12T19:30",
+      latitude: 21.028511,
+      longitude: 105.854444,
+    });
+    expect(valid.success).toBe(true);
+
+    const invalidLat = createMemorySchema.safeParse({
+      title: "Kỷ niệm",
+      content: "Nội dung",
+      happenedAt: "2025-05-12T19:30",
+      latitude: 95,
+      longitude: 105,
+    });
+    expect(invalidLat.success).toBe(false);
+
+    const invalidLng = createMemorySchema.safeParse({
+      title: "Kỷ niệm",
+      content: "Nội dung",
+      happenedAt: "2025-05-12T19:30",
+      latitude: 21,
+      longitude: -181,
+    });
+    expect(invalidLng.success).toBe(false);
+  });
 });
 
 describe("isSafeHttpUrl", () => {

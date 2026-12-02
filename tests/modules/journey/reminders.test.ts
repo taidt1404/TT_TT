@@ -272,4 +272,134 @@ describe("phase 1 14-day reminders", () => {
       visibility: "shared",
     });
   });
+
+  it("surfaces time_capsule letter_unlock reminders within 0..14 Vietnam calendar days", () => {
+    const items = buildPhase1Reminders({
+      settings: null,
+      milestones: [],
+      letters: [
+        {
+          id: "l1",
+          title: "Kỷ niệm 1 năm",
+          body: null,
+          letterType: "time_capsule",
+          unlockAt: "2026-12-02T01:00:00+07:00",
+          unlockChapterId: null,
+          visibility: "shared",
+          createdBy: "u1",
+          createdAt: "2026-11-01T00:00:00Z",
+          isLocked: true,
+        },
+        {
+          id: "l2",
+          title: "Bí mật riêng",
+          body: null,
+          letterType: "time_capsule",
+          unlockAt: "2026-12-02T17:00:00.000Z", // 2026-12-03 00:00 Asia/Ho_Chi_Minh
+          unlockChapterId: null,
+          visibility: "owner_only",
+          createdBy: "u1",
+          createdAt: "2026-11-01T00:00:00Z",
+          isLocked: true,
+        },
+        {
+          id: "l3",
+          title: "Quá hạn 15 ngày",
+          body: null,
+          letterType: "time_capsule",
+          unlockAt: "2026-12-17T08:00:00+07:00",
+          unlockChapterId: null,
+          visibility: "shared",
+          createdBy: "u1",
+          createdAt: "2026-11-01T00:00:00Z",
+          isLocked: true,
+        },
+        {
+          id: "l4",
+          title: "Thư thường",
+          body: "Hello",
+          letterType: "reflection",
+          unlockAt: "2026-12-03T08:00:00+07:00",
+          unlockChapterId: null,
+          visibility: "shared",
+          createdBy: "u1",
+          createdAt: "2026-11-01T00:00:00Z",
+          isLocked: false,
+        },
+      ],
+      todayIso: "2026-12-02",
+      role: "owner",
+      curtainEnabled: false,
+    });
+
+    expect(items.find((i) => i.id === "letter-l1")).toMatchObject({
+      kind: "letter_unlock",
+      title: "Thư hẹn giờ: Kỷ niệm 1 năm",
+      subtitle: "Mở khóa hôm nay",
+      dateIso: "2026-12-02",
+      daysUntil: 0,
+      visibility: "shared",
+    });
+
+    expect(items.find((i) => i.id === "letter-l2")).toMatchObject({
+      kind: "letter_unlock",
+      title: "Thư hẹn giờ: Bí mật riêng",
+      subtitle: "Mở khóa sau 1 ngày",
+      dateIso: "2026-12-03",
+      daysUntil: 1,
+      visibility: "owner_only",
+    });
+
+    expect(items.some((i) => i.id === "letter-l3")).toBe(false);
+    expect(items.some((i) => i.id === "letter-l4")).toBe(false);
+  });
+
+  it("shows shared letter_unlock to partner and hides owner_only when curtain is on or partner logs in", () => {
+    const letters = [
+      {
+        id: "l-shared",
+        title: "Thư chung",
+        body: null,
+        letterType: "time_capsule" as const,
+        unlockAt: "2026-12-10T09:00:00+07:00",
+        unlockChapterId: null,
+        visibility: "shared" as const,
+        createdBy: "u1",
+        createdAt: "2026-11-01T00:00:00Z",
+        isLocked: true,
+      },
+      {
+        id: "l-secret",
+        title: "Thư bí mật",
+        body: null,
+        letterType: "time_capsule" as const,
+        unlockAt: "2026-12-05T09:00:00+07:00",
+        unlockChapterId: null,
+        visibility: "owner_only" as const,
+        createdBy: "u1",
+        createdAt: "2026-11-01T00:00:00Z",
+        isLocked: true,
+      },
+    ];
+
+    const ownerCurtainItems = buildPhase1Reminders({
+      settings: null,
+      milestones: [],
+      letters,
+      todayIso: "2026-12-02",
+      role: "owner",
+      curtainEnabled: true,
+    });
+    expect(ownerCurtainItems.map((i) => i.id)).toEqual(["letter-l-shared"]);
+
+    const partnerItems = buildPhase1Reminders({
+      settings: null,
+      milestones: [],
+      letters,
+      todayIso: "2026-12-02",
+      role: "partner",
+      curtainEnabled: false,
+    });
+    expect(partnerItems.map((i) => i.id)).toEqual(["letter-l-shared"]);
+  });
 });

@@ -7,16 +7,18 @@ import { listGiftIdeas } from "@/modules/gifts/queries";
 import { getHerProfileSnapshot } from "@/modules/her-profile/queries";
 import { computeJourneyCounters, getTodayIsoVietnam } from "@/modules/journey/counters";
 import { getJourneySnapshot } from "@/modules/journey/queries";
+import { listLetters } from "@/modules/letters/queries";
 import { listMemories } from "@/modules/memories/queries";
 
 export default async function DashboardPage() {
-  const [member, journey, recentMemories, herProfile, giftIdeas] =
+  const [member, journey, recentMemories, herProfile, giftIdeas, letters] =
     await Promise.all([
       getCurrentMember(),
       getJourneySnapshot(),
       listMemories({ limit: 24 }),
       getHerProfileSnapshot(),
       listGiftIdeas(),
+      listLetters(),
     ]);
 
   const todayIso = getTodayIsoVietnam();
@@ -43,6 +45,7 @@ export default async function DashboardPage() {
         milestones={milestones}
         careCycle={herProfile.careCycle}
         giftIdeas={giftIdeas}
+        letters={letters}
         todayIso={todayIso}
       />
 

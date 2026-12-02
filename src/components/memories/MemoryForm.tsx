@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, ImagePlus, LocateFixed, MapPin, RefreshCw, Trash2 } from "lucide-react";
 import { PaperCard } from "@/components/ui/PaperCard";
 import { createClient } from "@/lib/supabase/client";
 import { usePrivacyCurtain } from "@/modules/auth/context";
@@ -32,6 +32,24 @@ function useIsClient(): boolean {
     () => true,
     () => false
   );
+}
+
+function parseCoordinate(
+  raw: string,
+  label: string,
+  min: number,
+  max: number
+): { value: number | null; error?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { value: null };
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < min || num > max) {
+    return {
+      value: null,
+      error: `${label} phải là số hợp lệ trong khoảng ${min} đến ${max}.`,
+    };
+  }
+  return { value: num };
 }
 
 function formatVietnamDateTimeInput(date: Date): string {
@@ -113,6 +131,28 @@ function MemoryFormInner({
   const [locationName, setLocationName] = useState(
     () => initialMemory?.locationName ?? initialDraft?.locationName ?? ""
   );
+  const [latitude, setLatitude] = useState(
+    () =>
+      initialMemory?.latitude != null
+        ? String(initialMemory.latitude)
+        : initialDraft?.latitude ?? ""
+  );
+  const [longitude, setLongitude] = useState(
+    () =>
+      initialMemory?.longitude != null
+        ? String(initialMemory.longitude)
+        : initialDraft?.longitude ?? ""
+  );
+  const [coordsOpen, setCoordsOpen] = useState(() =>
+    Boolean(
+      initialMemory?.latitude != null ||
+        initialMemory?.longitude != null ||
+        initialDraft?.latitude ||
+        initialDraft?.longitude
+    )
+  );
+  const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
   const [mood, setMood] = useState<MemoryMood | "">(
     () => initialMemory?.mood ?? initialDraft?.mood ?? "romantic"
   );
@@ -144,7 +184,7 @@ function MemoryFormInner({
 
   useEffect(() => {
     if (isEdit) return;
-    if (!title && !content && !locationName) {
+    if (!title && !content && !locationName && !latitude && !longitude) {
       clearMemoryDraft();
       return;
     }
@@ -154,12 +194,57 @@ function MemoryFormInner({
       content,
       happenedAt,
       locationName,
+      latitude,
+      longitude,
       mood,
       visibility,
       chapterId: chapterId || null,
       updatedAt: Date.now(),
     });
-  }, [isEdit, member.userId, title, content, happenedAt, locationName, mood, visibility, chapterId]);
+  }, [
+    isEdit,
+    member.userId,
+    title,
+    content,
+    happenedAt,
+    locationName,
+    latitude,
+    longitude,
+    mood,
+    visibility,
+    chapterId,
+  ]);
+
+  function handleGetCurrentLocation() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setCoordsOpen(true);
+      setGeoError("Trình duyệt không hỗ trợ lấy vị trí hiện tại.");
+      return;
+    }
+    setCoordsOpen(true);
+    setLocating(true);
+    setGeoError(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatitude(position.coords.latitude.toFixed(6));
+        setLongitude(position.coords.longitude.toFixed(6));
+        setLocating(false);
+      },
+      (err) => {
+        if (err.code === 1) {
+          setGeoError("Bạn chưa cấp quyền truy cập vị trí cho trình duyệt.");
+        } else if (err.code === 2) {
+          setGeoError("Không thể xác định vị trí hiện tại.");
+        } else if (err.code === 3) {
+          setGeoError("Quá thời gian chờ lấy vị trí. Vui lòng thử lại.");
+        } else {
+          setGeoError("Không thể lấy vị trí hiện tại.");
+        }
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
 
   async function uploadSingleImage(item: PendingImage) {
     if (!item.file) return;
@@ -240,6 +325,20 @@ function MemoryFormInner({
       return;
     }
 
+    const parsedLat = parseCoordinate(latitude, "Vĩ độ", -90, 90);
+    if (parsedLat.error) {
+      setCoordsOpen(true);
+      setError(parsedLat.error);
+      return;
+    }
+
+    const parsedLng = parseCoordinate(longitude, "Kinh độ", -180, 180);
+    if (parsedLng.error) {
+      setCoordsOpen(true);
+      setError(parsedLng.error);
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
 
@@ -268,6 +367,8 @@ function MemoryFormInner({
       content,
       happenedAt: parsedDate.toISOString(),
       locationName: locationName || null,
+      latitude: parsedLat.value,
+      longitude: parsedLng.value,
       mood: mood || null,
       tags: initialMemory?.tags ?? [],
       visibility: member.role === "owner" ? visibility : "shared",
@@ -373,6 +474,68 @@ function MemoryFormInner({
               <option value="emotional">Xúc động</option>
             </select>
           </div>
+        </div>
+
+        <div className="rounded-xl border border-[#EAE0D5] bg-[#FAF6F0]/50 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setCoordsOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#2D2622] hover:text-[#C86D5B]"
+            >
+              <MapPin className="h-4 w-4 text-[#C86D5B]" />
+              Tọa độ bản đồ (tùy chọn)
+              <ChevronDown
+                className={`h-4 w-4 text-[#786B63] transition-transform ${
+                  coordsOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={handleGetCurrentLocation}
+              disabled={locating}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C86D5B]/40 bg-white px-2.5 py-1 text-xs font-medium text-[#C86D5B] hover:bg-[#C86D5B]/5 disabled:opacity-60"
+            >
+              <LocateFixed className="h-3.5 w-3.5" />
+              {locating ? "Đang lấy vị trí..." : "Lấy vị trí hiện tại"}
+            </button>
+          </div>
+
+          {coordsOpen && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-[#786B63]">
+                  Vĩ độ (Latitude)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={latitude}
+                  onChange={(e) => setLatitude(e.target.value)}
+                  placeholder="Ví dụ: 21.028511"
+                  className="mt-1 w-full rounded-xl border border-[#EAE0D5] bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#786B63]">
+                  Kinh độ (Longitude)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={longitude}
+                  onChange={(e) => setLongitude(e.target.value)}
+                  placeholder="Ví dụ: 105.804817"
+                  className="mt-1 w-full rounded-xl border border-[#EAE0D5] bg-white px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          {geoError && (
+            <p className="mt-2 text-xs text-[#C86D5B]">{geoError}</p>
+          )}
         </div>
 
         <div>

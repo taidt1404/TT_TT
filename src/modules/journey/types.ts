@@ -56,7 +56,13 @@ export interface JourneyCounters {
 
 export interface ReminderItem {
   id: string;
-  kind: "birthday" | "milestone" | "love_days" | "care_cycle" | "gift_plan";
+  kind:
+    | "birthday"
+    | "milestone"
+    | "love_days"
+    | "care_cycle"
+    | "gift_plan"
+    | "letter_unlock";
   title: string;
   subtitle: string;
   dateIso: string;
